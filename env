@@ -1,0 +1,31 @@
+# BookMyShow Monitor Configuration
+
+# Notification Settings
+# Options: desktop, telegram, email, all
+NOTIFICATION_METHOD=telegram
+
+# Telegram Settings (Optional - for Telegram notifications)
+# Run: python setup_telegram.py to get these values
+TELEGRAM_BOT_TOKEN=8564413532:AAGEIvWGPsTJ-DXhta8GErg8n_pptgiTpYY
+TELEGRAM_CHAT_ID=863667314
+
+# Pushbullet Settings (Optional - for mobile push notifications)
+PUSHBULLET_API_KEY=
+
+# Email Settings (Optional - for email notifications)
+EMAIL_FROM=
+EMAIL_PASSWORD=
+EMAIL_TO=
+SMTP_SERVER=smtp.gmail.com
+SMTP_PORT=587
+
+# Monitoring Settings
+# Use CHECK_INTERVAL_SECONDS for faster checks (10 = 10 seconds)
+# Or use CHECK_INTERVAL_MINUTES for slower checks (1 = 1 minute)
+CHECK_INTERVAL_SECONDS=10
+MIN_PRICE=54.00
+MAX_PRICE=70.00
+THEATRE_NAME=Cinepolis: BSR Mall, OMR, Thoraipakkam
+
+# City
+CITY=chennai

@@ -1,0 +1,236 @@
+{
+  "date": "2025-11-24",
+  "theatre": "Cinepolis, BSR Mall",
+  "city": "chennai",
+  "shows": [
+    {
+      "movie_name": "Mask (2025)",
+      "showtime": "12:55 PM",
+      "available": true,
+      "price": 183.8,
+      "booking_url": "https://in.bookmyshow.com/cinemas/chennai/cinepolis-bsr-mall-omr-thoraipakkam/buytickets/CBMC/20251124"
+    },
+    {
+      "movie_name": "Mask (2025)",
+      "showtime": "02:30 PM",
+      "available": true,
+      "price": 183.8,
+      "booking_url": "https://in.bookmyshow.com/cinemas/chennai/cinepolis-bsr-mall-omr-thoraipakkam/buytickets/CBMC/20251124"
+    },
+    {
+      "movie_name": "Mask (2025)",
+      "showtime": "05:15 PM",
+      "available": true,
+      "price": 183.8,
+      "booking_url": "https://in.bookmyshow.com/cinemas/chennai/cinepolis-bsr-mall-omr-thoraipakkam/buytickets/CBMC/20251124"
+    },
+    {
+      "movie_name": "Mask (2025)",
+      "showtime": "08:00 PM",
+      "available": true,
+      "price": 183.8,
+      "booking_url": "https://in.bookmyshow.com/cinemas/chennai/cinepolis-bsr-mall-omr-thoraipakkam/buytickets/CBMC/20251124"
+    },
+    {
+      "movie_name": "Mask (2025)",
+      "showtime": "10:40 PM",
+      "available": true,
+      "price": 183.8,
+      "booking_url": "https://in.bookmyshow.com/cinemas/chennai/cinepolis-bsr-mall-omr-thoraipakkam/buytickets/CBMC/20251124"
+    },
+    {
+      "movie_name": "Friends (Tamil)",
+      "showtime": "01:00 PM",
+      "available": true,
+      "price": 108.45,
+      "booking_url": "https://in.bookmyshow.com/cinemas/chennai/cinepolis-bsr-mall-omr-thoraipakkam/buytickets/CBMC/20251124"
+    },
+    {
+      "movie_name": "120 Bahadur",
+      "showtime": "01:30 PM",
+      "available": true,
+      "price": 202.49,
+      "booking_url": "https://in.bookmyshow.com/cinemas/chennai/cinepolis-bsr-mall-omr-thoraipakkam/buytickets/CBMC/20251124"
+    },
+    {
+      "movie_name": "120 Bahadur",
+      "showtime": "07:25 PM",
+      "available": true,
+      "price": 202.49,
+      "booking_url": "https://in.bookmyshow.com/cinemas/chennai/cinepolis-bsr-mall-omr-thoraipakkam/buytickets/CBMC/20251124"
+    },
+    {
+      "movie_name": "Kaantha",
+      "showtime": "01:35 PM",
+      "available": true,
+      "price": 183.8,
+      "booking_url": "https://in.bookmyshow.com/cinemas/chennai/cinepolis-bsr-mall-omr-thoraipakkam/buytickets/CBMC/20251124"
+    },
+    {
+      "movie_name": "Kaantha",
+      "showtime": "03:40 PM",
+      "available": true,
+      "price": 183.8,
+      "booking_url": "https://in.bookmyshow.com/cinemas/chennai/cinepolis-bsr-mall-omr-thoraipakkam/buytickets/CBMC/20251124"
+    },
+    {
+      "movie_name": "Kaantha",
+      "showtime": "07:00 PM",
+      "available": true,
+      "price": 183.8,
+      "booking_url": "https://in.bookmyshow.com/cinemas/chennai/cinepolis-bsr-mall-omr-thoraipakkam/buytickets/CBMC/20251124"
+    },
+    {
+      "movie_name": "Kaantha",
+      "showtime": "10:20 PM",
+      "available": true,
+      "price": 183.8,
+      "booking_url": "https://in.bookmyshow.com/cinemas/chennai/cinepolis-bsr-mall-omr-thoraipakkam/buytickets/CBMC/20251124"
+    },
+    {
+      "movie_name": "The Amazing Spider-Man 2 ",
+      "showtime": "01:40 PM",
+      "available": true,
+      "price": 158.82,
+      "booking_url": "https://in.bookmyshow.com/cinemas/chennai/cinepolis-bsr-mall-omr-thoraipakkam/buytickets/CBMC/20251124"
+    },
+    {
+      "movie_name": "The Amazing Spider-Man 2 ",
+      "showtime": "07:30 PM",
+      "available": true,
+      "price": 158.82,
+      "booking_url": "https://in.bookmyshow.com/cinemas/chennai/cinepolis-bsr-mall-omr-thoraipakkam/buytickets/CBMC/20251124"
+    },
+    {
+      "movie_name": "Yellow (2025)",
+      "showtime": "01:50 PM",
+      "available": true,
+      "price": 183.8,
+      "booking_url": "https://in.bookmyshow.com/cinemas/chennai/cinepolis-bsr-mall-omr-thoraipakkam/buytickets/CBMC/20251124"
+    },
+    {
+      "movie_name": "Aaromaley",
+      "showtime": "02:45 PM",
+      "available": true,
+      "price": 183.8,
+      "booking_url": "https://in.bookmyshow.com/cinemas/chennai/cinepolis-bsr-mall-omr-thoraipakkam/buytickets/CBMC/20251124"
+    },
+    {
+      "movie_name": "Aaromaley",
+      "showtime": "08:00 PM",
+      "available": true,
+      "price": 183.8,
+      "booking_url": "https://in.bookmyshow.com/cinemas/chennai/cinepolis-bsr-mall-omr-thoraipakkam/buytickets/CBMC/20251124"
+    },
+    {
+      "movie_name": "Eko",
+      "showtime": "04:20 PM",
+      "available": true,
+      "price": 202.49,
+      "booking_url": "https://in.bookmyshow.com/cinemas/chennai/cinepolis-bsr-mall-omr-thoraipakkam/buytickets/CBMC/20251124"
+    },
+    {
+      "movie_name": "Eko",
+      "showtime": "07:25 PM",
+      "available": true,
+      "price": 202.49,
+      "booking_url": "https://in.bookmyshow.com/cinemas/chennai/cinepolis-bsr-mall-omr-thoraipakkam/buytickets/CBMC/20251124"
+    },
+    {
+      "movie_name": "Eko",
+      "showtime": "10:20 PM",
+      "available": true,
+      "price": 202.49,
+      "booking_url": "https://in.bookmyshow.com/cinemas/chennai/cinepolis-bsr-mall-omr-thoraipakkam/buytickets/CBMC/20251124"
+    },
+    {
+      "movie_name": "Mastiii 4",
+      "showtime": "04:25 PM",
+      "available": true,
+      "price": 202.49,
+      "booking_url": "https://in.bookmyshow.com/cinemas/chennai/cinepolis-bsr-mall-omr-thoraipakkam/buytickets/CBMC/20251124"
+    },
+    {
+      "movie_name": "Theeyavar Kulai Nadunga",
+      "showtime": "04:40 PM",
+      "available": true,
+      "price": 183.8,
+      "booking_url": "https://in.bookmyshow.com/cinemas/chennai/cinepolis-bsr-mall-omr-thoraipakkam/buytickets/CBMC/20251124"
+    },
+    {
+      "movie_name": "Wicked: For Good",
+      "showtime": "04:40 PM",
+      "available": true,
+      "price": 250.98,
+      "booking_url": "https://in.bookmyshow.com/cinemas/chennai/cinepolis-bsr-mall-omr-thoraipakkam/buytickets/CBMC/20251124"
+    },
+    {
+      "movie_name": "Premante",
+      "showtime": "04:55 PM",
+      "available": true,
+      "price": 202.49,
+      "booking_url": "https://in.bookmyshow.com/cinemas/chennai/cinepolis-bsr-mall-omr-thoraipakkam/buytickets/CBMC/20251124"
+    },
+    {
+      "movie_name": "Aan Paavam Pollathathu",
+      "showtime": "05:25 PM",
+      "available": true,
+      "price": 183.8,
+      "booking_url": "https://in.bookmyshow.com/cinemas/chennai/cinepolis-bsr-mall-omr-thoraipakkam/buytickets/CBMC/20251124"
+    },
+    {
+      "movie_name": "Dies Irae",
+      "showtime": "07:05 PM",
+      "available": true,
+      "price": 202.49,
+      "booking_url": "https://in.bookmyshow.com/cinemas/chennai/cinepolis-bsr-mall-omr-thoraipakkam/buytickets/CBMC/20251124"
+    },
+    {
+      "movie_name": "Sisu: Road to Revenge",
+      "showtime": "07:50 PM",
+      "available": true,
+      "price": 210.98,
+      "booking_url": "https://in.bookmyshow.com/cinemas/chennai/cinepolis-bsr-mall-omr-thoraipakkam/buytickets/CBMC/20251124"
+    },
+    {
+      "movie_name": "Sisu: Road to Revenge",
+      "showtime": "09:55 PM",
+      "available": true,
+      "price": 183.8,
+      "booking_url": "https://in.bookmyshow.com/cinemas/chennai/cinepolis-bsr-mall-omr-thoraipakkam/buytickets/CBMC/20251124"
+    },
+    {
+      "movie_name": "Vilayath Budha",
+      "showtime": "09:35 PM",
+      "available": true,
+      "price": 202.49,
+      "booking_url": "https://in.bookmyshow.com/cinemas/chennai/cinepolis-bsr-mall-omr-thoraipakkam/buytickets/CBMC/20251124"
+    },
+    {
+      "movie_name": "Middle Class",
+      "showtime": "10:10 PM",
+      "available": true,
+      "price": 183.8,
+      "booking_url": "https://in.bookmyshow.com/cinemas/chennai/cinepolis-bsr-mall-omr-thoraipakkam/buytickets/CBMC/20251124"
+    },
+    {
+      "movie_name": "Predator: Badlands",
+      "showtime": "10:30 PM",
+      "available": true,
+      "price": 250.98,
+      "booking_url": "https://in.bookmyshow.com/cinemas/chennai/cinepolis-bsr-mall-omr-thoraipakkam/buytickets/CBMC/20251124"
+    },
+    {
+      "movie_name": "The Girlfriend",
+      "showtime": "10:40 PM",
+      "available": true,
+      "price": 202.49,
+      "booking_url": "https://in.bookmyshow.com/cinemas/chennai/cinepolis-bsr-mall-omr-thoraipakkam/buytickets/CBMC/20251124"
+    }
+  ],
+  "summary": {
+    "total_movies": 19,
+    "total_shows": 32,
+    "available_in_range": 0
+  }
+}
