@@ -4,8 +4,8 @@ services:
     env: python
     runtime: python-3.10.13
     plan: free
-    buildCommand: pip install -r requirements.txt && playwright install chromium
-    startCommand: python playwright_bms_monitor.py --continuous
+    buildCommand: pip install -r requirements.txt && PLAYWRIGHT_BROWSERS_PATH=$HOME/.cache/ms-playwright playwright install chromium --no-shell
+    startCommand: PLAYWRIGHT_BROWSERS_PATH=$HOME/.cache/ms-playwright python playwright_bms_monitor.py --continuous
     envVars:
       - key: TELEGRAM_BOT_TOKEN
         sync: false
