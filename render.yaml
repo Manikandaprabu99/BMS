@@ -1,0 +1,18 @@
+services:
+  - type: web
+    name: bms-monitor
+    env: python
+    plan: free
+    buildCommand: pip install -r requirements.txt && playwright install --with-deps chromium
+    startCommand: python playwright_bms_monitor.py --continuous
+    envVars:
+      - key: TELEGRAM_BOT_TOKEN
+        sync: false
+      - key: TELEGRAM_CHAT_ID
+        sync: false
+      - key: MIN_PRICE
+        value: 54.00
+      - key: MAX_PRICE
+        value: 70.00
+      - key: CHECK_INTERVAL_SECONDS
+        value: 10

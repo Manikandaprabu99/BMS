@@ -1,0 +1,1 @@
+web: playwright install chromium && python playwright_bms_monitor.py --continuous
