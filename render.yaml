@@ -2,6 +2,7 @@ services:
   - type: web
     name: bms-monitor
     env: python
+    runtime: python-3.10.13
     plan: free
     buildCommand: pip install -r requirements.txt && playwright install --with-deps chromium
     startCommand: python playwright_bms_monitor.py --continuous
