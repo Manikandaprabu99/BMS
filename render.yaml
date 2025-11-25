@@ -4,7 +4,7 @@ services:
     env: python
     runtime: python-3.10.13
     plan: free
-    buildCommand: pip install -r requirements.txt && playwright install --with-deps chromium
+    buildCommand: pip install -r requirements.txt && playwright install chromium
     startCommand: python playwright_bms_monitor.py --continuous
     envVars:
       - key: TELEGRAM_BOT_TOKEN
