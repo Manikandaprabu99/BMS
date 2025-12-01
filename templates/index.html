@@ -1,0 +1,833 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>BMS Ticket Monitor</title>
+    <script src="https://cdn.socket.io/4.5.4/socket.io.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #1e3c72 0%, #2a5298 50%, #7e22ce 100%);
+            min-height: 100vh;
+            padding: 20px;
+            position: relative;
+            overflow-x: hidden;
+        }
+
+        /* Animated background particles */
+        body::before {
+            content: '';
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-image: 
+                radial-gradient(circle at 20% 50%, rgba(255, 255, 255, 0.1) 0%, transparent 50%),
+                radial-gradient(circle at 80% 80%, rgba(255, 255, 255, 0.1) 0%, transparent 50%),
+                radial-gradient(circle at 40% 20%, rgba(255, 255, 255, 0.05) 0%, transparent 50%);
+            animation: particles 20s ease-in-out infinite;
+            z-index: 0;
+        }
+
+        @keyframes particles {
+            0%, 100% { opacity: 0.3; transform: scale(1); }
+            50% { opacity: 0.6; transform: scale(1.1); }
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            position: relative;
+            z-index: 1;
+        }
+
+        .header {
+            text-align: center;
+            color: white;
+            margin-bottom: 30px;
+            animation: fadeInDown 0.8s ease-out;
+        }
+
+        @keyframes fadeInDown {
+            from {
+                opacity: 0;
+                transform: translateY(-30px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .header h1 {
+            font-size: 3em;
+            margin-bottom: 10px;
+            text-shadow: 0 4px 20px rgba(0, 0, 0, 0.4);
+            font-weight: 700;
+            background: linear-gradient(45deg, #fff, #ffd700);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+
+        .header p {
+            font-size: 1.2em;
+            opacity: 0.95;
+            text-shadow: 0 2px 10px rgba(0, 0, 0, 0.3);
+        }
+
+        .card {
+            background: rgba(255, 255, 255, 0.98);
+            backdrop-filter: blur(10px);
+            border-radius: 20px;
+            padding: 35px;
+            margin-bottom: 25px;
+            box-shadow: 0 15px 50px rgba(0,0,0,0.3), 0 0 0 1px rgba(255,255,255,0.1);
+            animation: fadeInUp 0.6s ease-out;
+            transition: transform 0.3s ease, box-shadow 0.3s ease;
+        }
+
+        @keyframes fadeInUp {
+            from {
+                opacity: 0;
+                transform: translateY(30px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 20px 60px rgba(0,0,0,0.4), 0 0 0 1px rgba(255,255,255,0.2);
+        }
+
+        .form-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 20px;
+            margin-bottom: 20px;
+        }
+
+        .form-group {
+            display: flex;
+            flex-direction: column;
+        }
+
+        .form-group label {
+            margin-bottom: 8px;
+            font-weight: 600;
+            color: #333;
+        }
+
+        .form-group input, .form-group select {
+            padding: 14px 18px;
+            border: 2px solid #e0e0e0;
+            border-radius: 12px;
+            font-size: 15px;
+            transition: all 0.3s ease;
+            background: linear-gradient(135deg, #ffffff 0%, #f8f9fa 100%);
+            box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.05);
+        }
+
+        .form-group input:focus, .form-group select:focus {
+            outline: none;
+            border-color: #667eea;
+            transform: translateY(-2px);
+            box-shadow: 0 5px 20px rgba(102, 126, 234, 0.3), inset 0 2px 4px rgba(0, 0, 0, 0.05);
+            background: white;
+        }
+
+        .form-group input:hover, .form-group select:hover {
+            border-color: #b8c5f2;
+        }
+
+        .button-group {
+            display: flex;
+            gap: 15px;
+            margin-top: 20px;
+        }
+
+        button {
+            flex: 1;
+            padding: 18px 35px;
+            font-size: 17px;
+            font-weight: 700;
+            border: none;
+            border-radius: 12px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            position: relative;
+            overflow: hidden;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        button::before {
+            content: '';
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            width: 0;
+            height: 0;
+            border-radius: 50%;
+            background: rgba(255, 255, 255, 0.3);
+            transform: translate(-50%, -50%);
+            transition: width 0.6s, height 0.6s;
+        }
+
+        button:active::before {
+            width: 300px;
+            height: 300px;
+        }
+
+        .btn-start {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            box-shadow: 0 8px 25px rgba(102, 126, 234, 0.4);
+        }
+
+        .btn-start:hover:not(:disabled) {
+            transform: translateY(-3px);
+            box-shadow: 0 12px 35px rgba(102, 126, 234, 0.5);
+            background: linear-gradient(135deg, #7e8ef5 0%, #8757b8 100%);
+        }
+
+        .btn-stop {
+            background: linear-gradient(135deg, #f44336 0%, #e91e63 100%);
+            color: white;
+            box-shadow: 0 8px 25px rgba(244, 67, 54, 0.4);
+        }
+
+        .btn-stop:hover:not(:disabled) {
+            background: linear-gradient(135deg, #f55a4e 0%, #f73378 100%);
+            transform: translateY(-3px);
+            box-shadow: 0 12px 35px rgba(244, 67, 54, 0.5);
+        }
+
+        button:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+            transform: none !important;
+        }
+
+        .status-bar {
+            background: linear-gradient(135deg, #f5f7fa 0%, #e8ecf1 100%);
+            padding: 25px;
+            border-radius: 15px;
+            margin-bottom: 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border: 2px solid rgba(102, 126, 234, 0.1);
+            box-shadow: inset 0 2px 10px rgba(0, 0, 0, 0.05);
+        }
+
+        .status-indicator {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .status-dot {
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            animation: pulse 2s infinite;
+        }
+
+        .status-active {
+            background: #4caf50;
+        }
+
+        .status-idle {
+            background: #9e9e9e;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+
+        .logs-container {
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+            color: #00ff00;
+            padding: 25px;
+            border-radius: 15px;
+            max-height: 250px;
+            overflow-y: auto;
+            font-family: 'Courier New', monospace;
+            font-size: 14px;
+            border: 2px solid rgba(0, 255, 0, 0.2);
+            box-shadow: inset 0 2px 10px rgba(0, 0, 0, 0.5), 0 0 20px rgba(0, 255, 0, 0.1);
+            position: relative;
+        }
+
+        .logs-container::before {
+            content: 'TERMINAL';
+            position: absolute;
+            top: 5px;
+            right: 10px;
+            font-size: 10px;
+            color: rgba(0, 255, 0, 0.3);
+            letter-spacing: 2px;
+        }
+
+        .logs-container::-webkit-scrollbar {
+            width: 8px;
+        }
+
+        .logs-container::-webkit-scrollbar-track {
+            background: rgba(0, 0, 0, 0.3);
+            border-radius: 10px;
+        }
+
+        .logs-container::-webkit-scrollbar-thumb {
+            background: rgba(0, 255, 0, 0.3);
+            border-radius: 10px;
+        }
+
+        .logs-container::-webkit-scrollbar-thumb:hover {
+            background: rgba(0, 255, 0, 0.5);
+        }
+
+        .log-entry {
+            margin-bottom: 5px;
+        }
+
+        .log-info { color: #00ff00; }
+        .log-error { color: #ff4444; }
+        .log-warning { color: #ffaa00; }
+
+        .shows-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+            gap: 20px;
+            margin-top: 20px;
+        }
+
+        .show-card {
+            background: linear-gradient(135deg, #ffffff 0%, #f8f9fa 100%);
+            border: 2px solid #e0e0e0;
+            border-radius: 15px;
+            padding: 25px;
+            transition: all 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.1);
+            position: relative;
+            overflow: hidden;
+        }
+
+        .show-card::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 4px;
+            background: linear-gradient(90deg, #667eea, #764ba2);
+            transform: scaleX(0);
+            transition: transform 0.3s ease;
+        }
+
+        .show-card:hover::before {
+            transform: scaleX(1);
+        }
+
+        .show-card.matching {
+            border-color: #4caf50;
+            background: linear-gradient(135deg, #e8f5e9 0%, #f1f8f4 100%);
+            box-shadow: 0 8px 25px rgba(76, 175, 80, 0.3);
+            animation: pulse-border 2s infinite;
+        }
+
+        @keyframes pulse-border {
+            0%, 100% {
+                box-shadow: 0 8px 25px rgba(76, 175, 80, 0.3), 0 0 0 0 rgba(76, 175, 80, 0.4);
+            }
+            50% {
+                box-shadow: 0 8px 25px rgba(76, 175, 80, 0.3), 0 0 0 10px rgba(76, 175, 80, 0);
+            }
+        }
+
+        .show-card:hover {
+            transform: translateY(-8px) scale(1.02);
+            box-shadow: 0 12px 35px rgba(0, 0, 0, 0.2);
+        }
+
+        .show-header {
+            font-size: 18px;
+            font-weight: bold;
+            color: #333;
+            margin-bottom: 10px;
+        }
+
+        .show-details {
+            color: #666;
+            line-height: 1.8;
+        }
+
+        .show-details div {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 5px;
+        }
+
+        .price-tag {
+            display: inline-block;
+            background: #667eea;
+            color: white;
+            padding: 5px 15px;
+            border-radius: 20px;
+            font-weight: bold;
+        }
+
+        .price-tag.cheap {
+            background: #4caf50;
+        }
+
+        .badge {
+            display: inline-block;
+            padding: 3px 8px;
+            border-radius: 4px;
+            font-size: 12px;
+            font-weight: bold;
+        }
+
+        .badge-available {
+            background: #4caf50;
+            color: white;
+        }
+
+        .badge-unavailable {
+            background: #f44336;
+            color: white;
+        }
+
+        .notification-popup {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            background: linear-gradient(135deg, #ffffff 0%, #f0f9ff 100%);
+            padding: 25px;
+            border-radius: 15px;
+            box-shadow: 0 15px 50px rgba(0, 0, 0, 0.4), 0 0 0 2px rgba(76, 175, 80, 0.3);
+            max-width: 450px;
+            z-index: 1000;
+            animation: slideInBounce 0.6s cubic-bezier(0.68, -0.55, 0.265, 1.55);
+            border-left: 5px solid #4caf50;
+        }
+
+        @keyframes slideInBounce {
+            from {
+                transform: translateX(500px) scale(0.8);
+                opacity: 0;
+            }
+            60% {
+                transform: translateX(-20px) scale(1.05);
+                opacity: 1;
+            }
+            to {
+                transform: translateX(0) scale(1);
+                opacity: 1;
+            }
+        }
+
+        .notification-header {
+            font-size: 22px;
+            font-weight: bold;
+            background: linear-gradient(135deg, #4caf50, #2e7d32);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            margin-bottom: 15px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .notification-popup .upi-button {
+            display: inline-block;
+            margin-top: 15px;
+            padding: 12px 25px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            text-decoration: none;
+            border-radius: 10px;
+            font-weight: 600;
+            text-align: center;
+            transition: all 0.3s ease;
+            box-shadow: 0 5px 15px rgba(102, 126, 234, 0.4);
+        }
+
+        .notification-popup .upi-button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 20px rgba(102, 126, 234, 0.5);
+        }
+
+        .empty-state {
+            text-align: center;
+            padding: 40px;
+            color: #999;
+        }
+
+        .empty-state svg {
+            width: 100px;
+            height: 100px;
+            margin-bottom: 20px;
+            opacity: 0.3;
+        }
+
+        @keyframes slideOut {
+            to {
+                transform: translateX(500px);
+                opacity: 0;
+            }
+        }
+
+        /* Glow effect for labels */
+        .form-group label {
+            position: relative;
+            display: inline-block;
+        }
+
+        h2, h3 {
+            color: #333;
+            font-weight: 700;
+            text-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🎬 BMS Ticket Monitor</h1>
+            <p>Automated ticket availability monitoring for BookMyShow</p>
+        </div>
+
+        <div class="card">
+            <h2 style="margin-bottom: 20px;">⚙️ Configuration</h2>
+            
+            <div class="form-grid">
+                <div class="form-group">
+                    <label for="movieName">Movie Name *</label>
+                    <input type="text" id="movieName" placeholder="e.g., Kaantha" required>
+                </div>
+
+                <div class="form-group">
+                    <label for="date">Date *</label>
+                    <input type="date" id="date" required>
+                </div>
+
+                <div class="form-group">
+                    <label for="minPrice">Min Price (₹)</label>
+                    <input type="number" id="minPrice" value="54" min="0" step="0.01">
+                </div>
+
+                <div class="form-group">
+                    <label for="maxPrice">Max Price (₹)</label>
+                    <input type="number" id="maxPrice" value="70" min="0" step="0.01">
+                </div>
+
+                <div class="form-group">
+                    <label for="ticketCount">Ticket Count</label>
+                    <input type="number" id="ticketCount" value="1" min="1" max="10">
+                </div>
+
+                <div class="form-group">
+                    <label for="email">Email *</label>
+                    <input type="email" id="email" value="manikandaprabu512@gmail.com" placeholder="your@email.com" required>
+                </div>
+
+                <div class="form-group">
+                    <label for="mobile">Mobile Number *</label>
+                    <input type="tel" id="mobile" value="8682084457" placeholder="10-digit mobile" required>
+                </div>
+
+                <div class="form-group">
+                    <label for="upiId">UPI ID *</label>
+                    <input type="text" id="upiId" value="8682084457@superyes" placeholder="name@okicici" required>
+                </div>
+            </div>
+
+            <div class="button-group">
+                <button class="btn-start" id="startBtn" onclick="startMonitoring()">
+                    🚀 Start Monitoring
+                </button>
+                <button class="btn-stop" id="stopBtn" onclick="stopMonitoring()" disabled>
+                    ⏹️ Stop Monitoring
+                </button>
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="status-bar">
+                <div class="status-indicator">
+                    <div class="status-dot status-idle" id="statusDot"></div>
+                    <span id="statusText">Idle</span>
+                </div>
+                <div id="lastCheck" style="color: #666; font-size: 14px;">
+                    Last check: Never
+                </div>
+            </div>
+
+            <h3 style="margin-bottom: 10px;">📋 Activity Logs</h3>
+            <div class="logs-container" id="logs">
+                <div class="log-entry log-info">System ready. Configure and click Start Monitoring.</div>
+            </div>
+        </div>
+
+        <div class="card">
+            <h2 style="margin-bottom: 20px;">🎫 Available Shows</h2>
+            <div class="shows-grid" id="showsGrid">
+                <div class="empty-state">
+                    <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 4v16M17 4v16M3 8h4m10 0h4M3 12h18M3 16h4m10 0h4M4 20h16a1 1 0 001-1V5a1 1 0 00-1-1H4a1 1 0 00-1 1v14a1 1 0 001 1z"></path>
+                    </svg>
+                    <p>No shows loaded yet. Start monitoring to see available shows.</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const socket = io();
+        let isMonitoring = false;
+
+        // Set default date to today
+        document.getElementById('date').valueAsDate = new Date();
+
+        // Socket event handlers
+        socket.on('connect', () => {
+            addLog('Connected to server', 'info');
+        });
+
+        socket.on('status_update', (data) => {
+            updateStatus(data);
+        });
+
+        socket.on('log', (data) => {
+            addLog(data.message, data.level);
+        });
+
+        socket.on('shows_update', (data) => {
+            displayShows(data.all_shows, data.matching_shows);
+        });
+
+        socket.on('notification', (data) => {
+            console.log('Notification received:', data);
+            addLog('🎉 Ticket found! Showing payment notification...', 'info');
+            showNotification(data);
+        });
+
+        socket.on('monitoring_complete', (data) => {
+            addLog(`✅ ${data.message}`, 'info');
+            isMonitoring = false;
+            updateButtons();
+        });
+
+        socket.on('error', (data) => {
+            addLog(`❌ ${data.message}`, 'error');
+        });
+
+        function startMonitoring() {
+            const movieName = document.getElementById('movieName').value;
+            const date = document.getElementById('date').value;
+            const minPrice = document.getElementById('minPrice').value;
+            const maxPrice = document.getElementById('maxPrice').value;
+            const ticketCount = document.getElementById('ticketCount').value;
+            const email = document.getElementById('email').value;
+            const mobile = document.getElementById('mobile').value;
+            const upiId = document.getElementById('upiId').value;
+
+            if (!movieName || !date || !email || !mobile || !upiId) {
+                alert('Please fill in all required fields (Movie Name, Date, Email, Mobile, UPI ID)');
+                return;
+            }
+
+            const data = {
+                movie_name: movieName,
+                date: date,
+                min_price: parseFloat(minPrice),
+                max_price: parseFloat(maxPrice),
+                ticket_count: parseInt(ticketCount),
+                email: email,
+                mobile: mobile,
+                upi_id: upiId
+            };
+
+            fetch('/api/start', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(data)
+            })
+            .then(response => response.json())
+            .then(result => {
+                if (result.success) {
+                    isMonitoring = true;
+                    updateButtons();
+                    addLog('🚀 Monitoring started', 'info');
+                } else {
+                    addLog(`❌ ${result.error}`, 'error');
+                }
+            })
+            .catch(error => {
+                addLog(`❌ Error: ${error.message}`, 'error');
+            });
+        }
+
+        function stopMonitoring() {
+            fetch('/api/stop', { method: 'POST' })
+            .then(response => response.json())
+            .then(result => {
+                isMonitoring = false;
+                updateButtons();
+                addLog('⏹️ Monitoring stopped', 'info');
+            });
+        }
+
+        function updateButtons() {
+            document.getElementById('startBtn').disabled = isMonitoring;
+            document.getElementById('stopBtn').disabled = !isMonitoring;
+        }
+
+        function updateStatus(data) {
+            const statusDot = document.getElementById('statusDot');
+            const statusText = document.getElementById('statusText');
+            const lastCheck = document.getElementById('lastCheck');
+
+            if (data.active) {
+                statusDot.className = 'status-dot status-active';
+                statusText.textContent = data.status || 'Monitoring...';
+            } else {
+                statusDot.className = 'status-dot status-idle';
+                statusText.textContent = data.status || 'Idle';
+            }
+
+            if (data.last_check) {
+                lastCheck.textContent = `Last check: ${data.last_check}`;
+            }
+        }
+
+        function addLog(message, level = 'info') {
+            const logsContainer = document.getElementById('logs');
+            const logEntry = document.createElement('div');
+            logEntry.className = `log-entry log-${level}`;
+            
+            const timestamp = new Date().toLocaleTimeString();
+            logEntry.textContent = `[${timestamp}] ${message}`;
+            
+            logsContainer.appendChild(logEntry);
+            logsContainer.scrollTop = logsContainer.scrollHeight;
+        }
+
+        function displayShows(allShows, matchingShows) {
+            const grid = document.getElementById('showsGrid');
+            grid.innerHTML = '';
+
+            if (!allShows || allShows.length === 0) {
+                grid.innerHTML = `
+                    <div class="empty-state">
+                        <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 4v16M17 4v16M3 8h4m10 0h4M3 12h18M3 16h4m10 0h4M4 20h16a1 1 0 001-1V5a1 1 0 00-1-1H4a1 1 0 00-1 1v14a1 1 0 001 1z"></path>
+                        </svg>
+                        <p>No shows found for the selected criteria.</p>
+                    </div>
+                `;
+                return;
+            }
+
+            const matchingIds = new Set(matchingShows.map(s => `${s.movie_name}-${s.showtime}`));
+
+            allShows.forEach(show => {
+                const isMatching = matchingIds.has(`${show.movie_name}-${show.showtime}`);
+                const minPrice = parseFloat(document.getElementById('minPrice').value);
+                const maxPrice = parseFloat(document.getElementById('maxPrice').value);
+                const isCheap = show.price >= minPrice && show.price <= maxPrice;
+
+                const card = document.createElement('div');
+                card.className = `show-card ${isMatching ? 'matching' : ''}`;
+                card.innerHTML = `
+                    <div class="show-header">
+                        ${show.movie_name}
+                        ${isMatching ? '🎯' : ''}
+                    </div>
+                    <div class="show-details">
+                        <div><strong>Date:</strong> <span>${show.date}</span></div>
+                        <div><strong>Time:</strong> <span>${show.showtime}</span></div>
+                        <div><strong>Screen:</strong> <span>${show.screen}</span></div>
+                        ${show.seat_categories ? `<div><strong>Seats:</strong> <span style="font-size: 12px; color: #555;">${show.seat_categories}</span></div>` : ''}
+                        <div><strong>Price:</strong> <span class="price-tag ${isCheap ? 'cheap' : ''}">₹${show.price.toFixed(2)}</span></div>
+                        <div><strong>Status:</strong> <span class="badge ${show.available ? 'badge-available' : 'badge-unavailable'}">${show.available ? 'Available' : 'Sold Out'}</span></div>
+                    </div>
+                `;
+                grid.appendChild(card);
+            });
+        }
+
+        function showNotification(data) {
+            const notification = document.createElement('div');
+            notification.className = 'notification-popup';
+            notification.innerHTML = `
+                <div class="notification-header">
+                    <span style="font-size: 30px;">🎉</span> Ticket Found!
+                </div>
+                <div style="margin-top: 10px; line-height: 1.8;">
+                    <strong style="font-size: 18px; color: #333;">${data.show.movie_name}</strong><br>
+                    <span style="color: #666;">📅 ${data.show.date} | ⏰ ${data.show.showtime}</span><br>
+                    <span style="color: #666;">🎬 ${data.show.screen}</span><br>
+                    ${data.show.seat_categories ? `<span style="color: #666; font-size: 13px;">💺 ${data.show.seat_categories}</span><br>` : ''}
+                    <span style="color: #4caf50; font-weight: bold; font-size: 16px;">💰 ₹${data.show.price.toFixed(2)} x ${data.ticket_count || 1} = ₹${data.amount ? data.amount.toFixed(2) : data.show.price.toFixed(2)}</span><br>
+                    <small style="color: #999;">📧 UPI: ${data.upi_id}</small>
+                </div>
+                <div style="margin-top: 15px;">
+                    ${data.upi_link ? `
+                    <a href="${data.upi_link}" class="upi-button" style="text-decoration: none; display: inline-block; width: 100%; text-align: center; margin-bottom: 10px;">
+                        💳 Pay ₹${data.amount ? data.amount.toFixed(2) : data.show.price.toFixed(2)} with UPI
+                    </a>
+                    ` : ''}
+                    <a href="${data.show.booking_url}" target="_blank" class="upi-button" style="text-decoration: none; background: linear-gradient(135deg, #f44336 0%, #e91e63 100%); display: inline-block; width: 100%; text-align: center;">
+                        🎫 Book Tickets on BMS
+                    </a>
+                    <div style="margin-top: 10px; padding: 10px; background: #f5f5f5; border-radius: 8px; font-size: 11px; word-break: break-all; color: #666;">
+                        <strong>UPI Link:</strong><br>
+                        <a href="${data.upi_link}" style="color: #667eea;">${data.upi_link}</a>
+                    </div>
+                </div>
+            `;
+            document.body.appendChild(notification);
+
+            // Auto-remove after 15 seconds
+            setTimeout(() => {
+                notification.style.animation = 'slideOut 0.5s ease-in';
+                setTimeout(() => notification.remove(), 500);
+            }, 15000);
+
+            // Play notification sound
+            try {
+                const beep = new Audio('data:audio/wav;base64,UklGRnoGAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQoGAACBhYqFbF1fdJivrJBhNjVgodDbq2EcBj+a2/LDciUFLIHO8tiJNwgZaLvt559NEAxQp+PwtmMcBjiR1/LMeSwFJHfH8N2QQAoUXrTp66hVFApGn+DyvmwhBSuBzvLZiTYIGWi78OScTgwOUKXh8K9kHQU0ldf');
+                beep.play();
+            } catch (e) {}
+        }
+
+        // Load initial status
+        fetch('/api/status')
+            .then(response => response.json())
+            .then(data => {
+                updateStatus(data);
+                if (data.active) {
+                    isMonitoring = true;
+                    updateButtons();
+                }
+            });
+    </script>
+</body>
+</html>
