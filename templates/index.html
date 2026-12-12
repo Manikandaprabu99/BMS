@@ -4,830 +4,1676 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>BMS Ticket Monitor</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Outfit:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
     <script src="https://cdn.socket.io/4.5.4/socket.io.min.js"></script>
     <style>
-        * {
-            margin: 0;
-            padding: 0;
-            box-sizing: border-box;
+        :root {
+            color-scheme: dark;
+            --night: #0b0911;
+            --night-2: #13101c;
+            --panel: #1a1626;
+            --panel-2: #221d31;
+            --panel-3: #2d2642;
+            --line: #3a3150;
+            --ink: #f7f0e3;
+            --ink-dim: #c4bbd2;
+            --ink-faint: #9188a6;
+            --gold: #f6c453;
+            --gold-2: #ffdf8a;
+            --gold-deep: #c98a12;
+            --red: #ef4458;
+            --red-deep: #8f1029;
+            --green: #3ee29b;
+            --amber: #ffb547;
+            --blue: #7cc4ff;
+            --radius: 20px;
+            --ease-out: cubic-bezier(.2, .8, .2, 1);
+            --ease-spring: cubic-bezier(.34, 1.56, .64, 1);
+            --font-display: 'Bebas Neue', 'Oswald', Impact, 'Arial Narrow', sans-serif;
+            --font-body: 'Outfit', system-ui, 'Segoe UI', Roboto, sans-serif;
+            --font-mono: 'JetBrains Mono', ui-monospace, Consolas, monospace;
         }
 
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+
         body {
-            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-            background: linear-gradient(135deg, #1e3c72 0%, #2a5298 50%, #7e22ce 100%);
             min-height: 100vh;
-            padding: 20px;
-            position: relative;
+            font-family: var(--font-body);
+            font-size: 15px;
+            line-height: 1.5;
+            color: var(--ink);
+            background:
+                radial-gradient(1100px 560px at 50% -12%, #2c1631 0%, transparent 62%),
+                radial-gradient(900px 520px at 100% 105%, #191433 0%, transparent 60%),
+                var(--night);
             overflow-x: hidden;
         }
 
-        /* Animated background particles */
-        body::before {
-            content: '';
-            position: fixed;
-            top: 0;
-            left: 0;
-            width: 100%;
-            height: 100%;
-            background-image: 
-                radial-gradient(circle at 20% 50%, rgba(255, 255, 255, 0.1) 0%, transparent 50%),
-                radial-gradient(circle at 80% 80%, rgba(255, 255, 255, 0.1) 0%, transparent 50%),
-                radial-gradient(circle at 40% 20%, rgba(255, 255, 255, 0.05) 0%, transparent 50%);
-            animation: particles 20s ease-in-out infinite;
-            z-index: 0;
-        }
+        button, input { font: inherit; color: inherit; }
+        a { color: inherit; }
+        [hidden] { display: none !important; }
 
-        @keyframes particles {
-            0%, 100% { opacity: 0.3; transform: scale(1); }
-            50% { opacity: 0.6; transform: scale(1.1); }
+        /* ---------- the house: spotlights, grain, curtains ---------- */
+        .house { position: fixed; inset: 0; pointer-events: none; z-index: 0; overflow: hidden; }
+        .beam {
+            position: absolute; bottom: -8vh; width: 46vmax; height: 125vh;
+            transform-origin: 50% 100%;
+            background: linear-gradient(to top, rgba(255, 214, 120, .15), rgba(255, 214, 120, 0) 78%);
+            clip-path: polygon(47% 100%, 53% 100%, 100% 0, 0 0);
+            filter: blur(8px);
         }
-
-        .container {
-            max-width: 1200px;
-            margin: 0 auto;
-            position: relative;
-            z-index: 1;
+        .beam.left { left: -16vmax; animation: sweep-left 15s ease-in-out infinite alternate; }
+        .beam.right { right: -16vmax; animation: sweep-right 19s ease-in-out infinite alternate; }
+        @keyframes sweep-left { from { transform: rotate(16deg); } to { transform: rotate(40deg); } }
+        @keyframes sweep-right { from { transform: rotate(-14deg); } to { transform: rotate(-42deg); } }
+        .grain {
+            position: absolute; inset: -50%; opacity: .07; mix-blend-mode: overlay;
+            background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
+            animation: grain 1s steps(6) infinite;
         }
-
-        .header {
-            text-align: center;
-            color: white;
-            margin-bottom: 30px;
-            animation: fadeInDown 0.8s ease-out;
+        @keyframes grain {
+            0%, 100% { transform: translate(0, 0); }
+            20% { transform: translate(-3%, 2%); }
+            40% { transform: translate(2%, -3%); }
+            60% { transform: translate(-2%, -1%); }
+            80% { transform: translate(3%, 1%); }
         }
-
-        @keyframes fadeInDown {
-            from {
-                opacity: 0;
-                transform: translateY(-30px);
-            }
-            to {
-                opacity: 1;
-                transform: translateY(0);
-            }
+        .curtain {
+            position: fixed; top: 0; bottom: 0; width: 51vw; z-index: 60; pointer-events: none;
+            background:
+                repeating-linear-gradient(90deg, rgba(0, 0, 0, .34) 0 7px, rgba(0, 0, 0, 0) 7px 26px, rgba(255, 255, 255, .07) 26px 30px, rgba(0, 0, 0, 0) 30px 46px),
+                linear-gradient(180deg, #b3132f, #650a1c);
         }
+        .curtain.left { left: 0; box-shadow: inset -40px 0 60px rgba(0, 0, 0, .5); animation: open-left 1.5s var(--ease-out) .3s forwards; }
+        .curtain.right { right: 0; box-shadow: inset 40px 0 60px rgba(0, 0, 0, .5); animation: open-right 1.5s var(--ease-out) .3s forwards; }
+        @keyframes open-left { to { transform: translateX(-104%); } }
+        @keyframes open-right { to { transform: translateX(104%); } }
 
-        .header h1 {
-            font-size: 3em;
-            margin-bottom: 10px;
-            text-shadow: 0 4px 20px rgba(0, 0, 0, 0.4);
-            font-weight: 700;
-            background: linear-gradient(45deg, #fff, #ffd700);
-            -webkit-background-clip: text;
-            -webkit-text-fill-color: transparent;
-            background-clip: text;
+        /* ---------- layout ---------- */
+        .stage { position: relative; z-index: 1; width: min(1180px, 100%); margin: 0 auto; padding: 0 20px 48px; }
+        .row { display: grid; gap: 20px; margin-bottom: 20px; }
+        .row.top { grid-template-columns: minmax(0, 1.05fr) minmax(0, .95fr); }
+        .row.mid { grid-template-columns: minmax(0, .92fr) minmax(0, 1.08fr); }
+
+        /* ---------- marquee sign ---------- */
+        .marquee {
+            position: relative; margin: 28px auto 24px; max-width: 980px; padding: 36px 28px 30px;
+            text-align: center; border-radius: 26px;
+            background: linear-gradient(180deg, #2b1d0f, #160f09);
+            border: 2px solid #5d3c13;
+            box-shadow: 0 0 0 6px #1a120b, 0 22px 54px rgba(0, 0, 0, .55), inset 0 0 44px rgba(246, 196, 83, .09);
+            animation: sign-drop .9s var(--ease-spring) 1.1s both;
         }
-
-        .header p {
-            font-size: 1.2em;
-            opacity: 0.95;
-            text-shadow: 0 2px 10px rgba(0, 0, 0, 0.3);
+        @keyframes sign-drop { from { opacity: 0; transform: translateY(-40px) rotate(-1.5deg); } }
+        .bulbs {
+            --b: radial-gradient(circle, #fff7dc 0 2.4px, var(--gold) 3.1px, rgba(246, 196, 83, 0) 5.2px);
+            position: absolute; inset: 9px; border-radius: 18px; pointer-events: none;
+            background:
+                var(--b) 0 0 / 22px 22px repeat-x,
+                var(--b) 0 100% / 22px 22px repeat-x,
+                var(--b) 0 0 / 22px 22px repeat-y,
+                var(--b) 100% 0 / 22px 22px repeat-y;
+            filter: drop-shadow(0 0 5px rgba(246, 196, 83, .8));
+            animation: chase .9s steps(1) infinite;
         }
+        @keyframes chase {
+            50% { background-position: 11px 0, 11px 100%, 0 11px, 100% 11px; opacity: .85; }
+        }
+        .marquee h1 {
+            font-family: var(--font-display); font-weight: 400;
+            font-size: clamp(44px, 8vw, 86px); letter-spacing: .06em; line-height: .95;
+            background: linear-gradient(180deg, #fff5d0 0%, var(--gold) 55%, var(--gold-deep) 100%);
+            -webkit-background-clip: text; background-clip: text; color: transparent;
+            filter: drop-shadow(0 0 16px rgba(246, 196, 83, .4));
+            animation: neon 2.4s steps(1) 1.7s both;
+        }
+        @keyframes neon {
+            0% { opacity: 0; } 8% { opacity: 1; } 12% { opacity: .25; } 18% { opacity: 1; }
+            26% { opacity: .5; } 30%, 100% { opacity: 1; }
+        }
+        .marquee p { margin-top: 10px; color: var(--ink-dim); font-size: clamp(14px, 2.4vw, 17px); }
+        .placard {
+            display: inline-flex; align-items: center; gap: 10px; flex-wrap: wrap; justify-content: center;
+            margin-top: 16px; padding: 8px 16px; border-radius: 10px; max-width: 100%;
+            background: #0c0a10; border: 1px solid #3b2a14;
+            font-family: var(--font-display); letter-spacing: .12em; font-size: 18px; color: #fff;
+        }
+        .placard .tag { color: var(--gold); font-size: 14px; }
 
+        /* ---------- cards ---------- */
         .card {
-            background: rgba(255, 255, 255, 0.98);
-            backdrop-filter: blur(10px);
-            border-radius: 20px;
-            padding: 35px;
-            margin-bottom: 25px;
-            box-shadow: 0 15px 50px rgba(0,0,0,0.3), 0 0 0 1px rgba(255,255,255,0.1);
-            animation: fadeInUp 0.6s ease-out;
-            transition: transform 0.3s ease, box-shadow 0.3s ease;
+            position: relative; min-width: 0; padding: 22px; border-radius: var(--radius);
+            background: linear-gradient(180deg, var(--panel) 0%, var(--night-2) 100%);
+            border: 1px solid var(--line);
+            box-shadow: 0 20px 44px rgba(0, 0, 0, .38);
+            animation: rise .8s var(--ease-out) both;
+            animation-delay: calc(1.5s + var(--i, 0) * 110ms);
         }
-
-        @keyframes fadeInUp {
-            from {
-                opacity: 0;
-                transform: translateY(30px);
-            }
-            to {
-                opacity: 1;
-                transform: translateY(0);
-            }
+        @keyframes rise { from { opacity: 0; transform: translateY(22px) scale(.985); } }
+        .card-head { display: flex; align-items: center; gap: 10px; margin-bottom: 16px; min-height: 34px; }
+        .card-head h2 {
+            font-family: var(--font-display); font-weight: 400; font-size: 27px;
+            letter-spacing: .08em; color: var(--gold-2); line-height: 1;
         }
-
-        .card:hover {
-            transform: translateY(-5px);
-            box-shadow: 0 20px 60px rgba(0,0,0,0.4), 0 0 0 1px rgba(255,255,255,0.2);
+        .card-head .spacer { flex: 1; }
+        .pill {
+            font-size: 12px; font-weight: 600; padding: 3px 10px; border-radius: 999px;
+            background: rgba(255, 255, 255, .05); border: 1px solid var(--line); color: var(--ink-dim);
+            white-space: nowrap;
         }
-
-        .form-grid {
-            display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
-            gap: 20px;
-            margin-bottom: 20px;
+        .ticket { --cut: 71px; }
+        .ticket::before, .ticket::after {
+            content: ""; position: absolute; top: calc(var(--cut) - 12px);
+            width: 24px; height: 24px; border-radius: 50%;
+            background: var(--night); border: 1px solid var(--line);
         }
-
-        .form-group {
-            display: flex;
-            flex-direction: column;
+        .ticket::before { left: -13px; }
+        .ticket::after { right: -13px; }
+        .perf { position: absolute; left: 18px; right: 18px; top: var(--cut); border-top: 2px dashed rgba(246, 196, 83, .2); }
+        .icon-btn {
+            display: inline-grid; place-items: center; height: 34px; min-width: 34px; padding: 0 10px;
+            border-radius: 10px; border: 1px solid var(--line); background: var(--panel-2);
+            color: var(--ink-dim); cursor: pointer; font-size: 13px;
+            transition: transform .3s var(--ease-spring), color .2s, border-color .2s;
         }
+        .icon-btn:hover { color: var(--gold-2); border-color: rgba(246, 196, 83, .5); }
+        .icon-btn:active { transform: scale(.92); }
+        .icon-btn.spin svg { animation: spin .8s linear infinite; }
+        :focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
 
-        .form-group label {
-            margin-bottom: 8px;
-            font-weight: 600;
-            color: #333;
+        /* ---------- form ---------- */
+        .form-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 18px 14px; margin-top: 30px; }
+        .span-2 { grid-column: 1 / -1; }
+        .field { display: flex; flex-direction: column; gap: 7px; min-width: 0; }
+        .field > label, .field > .label {
+            font-size: 12px; font-weight: 600; letter-spacing: .13em; text-transform: uppercase; color: var(--ink-dim);
         }
-
-        .form-group input, .form-group select {
-            padding: 14px 18px;
-            border: 2px solid #e0e0e0;
-            border-radius: 12px;
-            font-size: 15px;
-            transition: all 0.3s ease;
-            background: linear-gradient(135deg, #ffffff 0%, #f8f9fa 100%);
-            box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.05);
+        .req { color: var(--gold); }
+        .input {
+            width: 100%; height: 48px; padding: 0 14px; border-radius: 12px;
+            background: #0f0c17; border: 1px solid var(--line); color: var(--ink); font-size: 15px;
+            transition: border-color .2s, box-shadow .2s;
         }
-
-        .form-group input:focus, .form-group select:focus {
-            outline: none;
-            border-color: #667eea;
-            transform: translateY(-2px);
-            box-shadow: 0 5px 20px rgba(102, 126, 234, 0.3), inset 0 2px 4px rgba(0, 0, 0, 0.05);
-            background: white;
+        .input::placeholder { color: #6f6784; }
+        .input:focus { outline: none; border-color: var(--gold); box-shadow: 0 0 0 4px rgba(246, 196, 83, .14); }
+        input[type="date"]::-webkit-calendar-picker-indicator { filter: invert(.8) sepia(.6) saturate(4); cursor: pointer; }
+        .hint { font-size: 12.5px; color: var(--ink-faint); }
+        .band { display: flex; align-items: center; gap: 10px; }
+        .band .dash { color: var(--ink-faint); }
+        .money { position: relative; flex: 1; min-width: 0; }
+        .money::before {
+            content: "₹"; position: absolute; left: 13px; top: 50%; transform: translateY(-50%);
+            color: var(--gold); font-weight: 600; pointer-events: none;
         }
+        .money .input { padding-left: 30px; font-variant-numeric: tabular-nums; }
 
-        .form-group input:hover, .form-group select:hover {
-            border-color: #b8c5f2;
+        /* combobox: type a name or pick one from the theatre page */
+        .combo { position: relative; }
+        .combo .input { padding-left: 44px; padding-right: 52px; }
+        .combo-icon {
+            position: absolute; left: 13px; top: 50%; translate: 0 -50%; font-size: 19px; pointer-events: none;
+            transition: transform .45s var(--ease-spring);
         }
-
-        .button-group {
-            display: flex;
-            gap: 15px;
-            margin-top: 20px;
+        .combo:focus-within .combo-icon { transform: rotate(-14deg) scale(1.15); }
+        .combo-toggle {
+            position: absolute; right: 7px; top: 50%; translate: 0 -50%;
+            width: 36px; height: 34px; border-radius: 9px; border: 1px solid var(--line);
+            background: var(--panel-2); color: var(--gold); cursor: pointer; display: grid; place-items: center;
+            transition: transform .35s var(--ease-spring), background .2s;
         }
-
-        button {
-            flex: 1;
-            padding: 18px 35px;
-            font-size: 17px;
-            font-weight: 700;
-            border: none;
-            border-radius: 12px;
-            cursor: pointer;
-            transition: all 0.3s ease;
-            position: relative;
-            overflow: hidden;
-            text-transform: uppercase;
-            letter-spacing: 1px;
+        .combo-toggle:hover { background: var(--panel-3); }
+        .combo.open .combo-toggle { transform: rotate(180deg); }
+        .combo-list {
+            position: absolute; z-index: 40; top: calc(100% + 8px); left: 0; right: 0;
+            max-height: 330px; overflow-y: auto; list-style: none; padding: 6px;
+            background: #15111f; border: 1px solid var(--line); border-radius: 14px;
+            box-shadow: 0 26px 54px rgba(0, 0, 0, .6);
+            transform-origin: top center; animation: drop .3s var(--ease-spring);
         }
-
-        button::before {
-            content: '';
-            position: absolute;
-            top: 50%;
-            left: 50%;
-            width: 0;
-            height: 0;
-            border-radius: 50%;
-            background: rgba(255, 255, 255, 0.3);
-            transform: translate(-50%, -50%);
-            transition: width 0.6s, height 0.6s;
+        @keyframes drop { from { opacity: 0; transform: translateY(-8px) scaleY(.9); } }
+        .combo-option {
+            display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; align-items: center;
+            padding: 10px 12px; border-radius: 10px; cursor: pointer;
+            animation: pop .35s var(--ease-spring) both; animation-delay: calc(var(--n, 0) * 22ms);
         }
-
-        button:active::before {
-            width: 300px;
-            height: 300px;
+        .combo-option:hover, .combo-option.active { background: var(--panel-3); }
+        .combo-option .name { font-weight: 600; min-width: 0; overflow-wrap: anywhere; }
+        .combo-option .count { grid-row: 1 / span 2; grid-column: 2; font-size: 12px; color: var(--ink-faint); text-align: right; line-height: 1.35; }
+        .combo-option .count b { color: var(--green); font-weight: 600; }
+        .combo-option .langs { display: flex; flex-wrap: wrap; gap: 6px; }
+        .lang-chip {
+            font-size: 11.5px; padding: 1px 9px; border-radius: 999px; border: 1px solid var(--line);
+            background: transparent; color: var(--ink-dim); cursor: pointer;
+            transition: border-color .2s, color .2s, transform .25s var(--ease-spring);
         }
+        .lang-chip:hover { border-color: var(--gold); color: var(--gold-2); transform: translateY(-1px); }
+        .combo-status { padding: 12px; font-size: 13px; color: var(--ink-faint); }
 
+        /* ---------- buttons ---------- */
+        .actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 22px; }
+        .btn {
+            position: relative; overflow: hidden; isolation: isolate;
+            display: inline-flex; align-items: center; justify-content: center; gap: 10px;
+            height: 52px; padding: 0 22px; border-radius: 14px; border: 0; cursor: pointer;
+            font-weight: 600; font-size: 15.5px; letter-spacing: .02em;
+            transition: transform .28s var(--ease-spring), box-shadow .28s, filter .2s;
+        }
+        .btn:hover:not(:disabled) { transform: translateY(-2px); }
+        .btn:active:not(:disabled) { transform: translateY(1px) scale(.96); }
+        .btn:disabled { cursor: not-allowed; filter: grayscale(.75) brightness(.65); }
+        .btn-ico { display: inline-block; font-size: 18px; }
         .btn-start {
-            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-            color: white;
-            box-shadow: 0 8px 25px rgba(102, 126, 234, 0.4);
+            flex: 1 1 220px; color: #2a1904;
+            background: linear-gradient(180deg, var(--gold-2), var(--gold) 45%, var(--gold-deep));
+            box-shadow: 0 12px 28px rgba(246, 196, 83, .28), inset 0 1px 0 rgba(255, 255, 255, .6);
         }
-
-        .btn-start:hover:not(:disabled) {
-            transform: translateY(-3px);
-            box-shadow: 0 12px 35px rgba(102, 126, 234, 0.5);
-            background: linear-gradient(135deg, #7e8ef5 0%, #8757b8 100%);
+        .btn-start::after {
+            content: ""; position: absolute; inset: 0; z-index: -1;
+            background: linear-gradient(110deg, transparent 32%, rgba(255, 255, 255, .6) 46%, transparent 60%);
+            transform: translateX(-130%); animation: shine 4s ease-in-out 2.6s infinite;
         }
-
+        .btn-start:disabled::after { animation: none; }
+        @keyframes shine { 0%, 68% { transform: translateX(-130%); } 100% { transform: translateX(130%); } }
         .btn-stop {
-            background: linear-gradient(135deg, #f44336 0%, #e91e63 100%);
-            color: white;
-            box-shadow: 0 8px 25px rgba(244, 67, 54, 0.4);
+            color: #fff; background: linear-gradient(180deg, #ff6d7e, var(--red) 50%, var(--red-deep));
+            box-shadow: 0 12px 26px rgba(239, 68, 88, .25);
         }
-
-        .btn-stop:hover:not(:disabled) {
-            background: linear-gradient(135deg, #f55a4e 0%, #f73378 100%);
-            transform: translateY(-3px);
-            box-shadow: 0 12px 35px rgba(244, 67, 54, 0.5);
+        .btn-call { color: var(--blue); background: rgba(124, 196, 255, .08); border: 1px solid rgba(124, 196, 255, .38); }
+        .btn-call.ringing .btn-ico { animation: ring .45s ease-in-out infinite; }
+        .btn-call.ringing::before {
+            content: ""; position: absolute; left: 22px; top: 50%; width: 22px; height: 22px; margin-top: -11px;
+            border-radius: 50%; border: 2px solid var(--blue); animation: wave 1s ease-out infinite; z-index: -1;
         }
-
-        button:disabled {
-            opacity: 0.5;
-            cursor: not-allowed;
-            transform: none !important;
+        @keyframes ring { 0%, 100% { transform: rotate(0); } 25% { transform: rotate(-20deg); } 75% { transform: rotate(20deg); } }
+        @keyframes wave { from { transform: scale(.6); opacity: .9; } to { transform: scale(2.6); opacity: 0; } }
+        .ripple {
+            position: absolute; width: 12px; height: 12px; margin: -6px 0 0 -6px; border-radius: 50%;
+            background: rgba(255, 255, 255, .55); pointer-events: none; z-index: -1;
+            animation: ripple .65s var(--ease-out) forwards;
         }
-
-        .status-bar {
-            background: linear-gradient(135deg, #f5f7fa 0%, #e8ecf1 100%);
-            padding: 25px;
-            border-radius: 15px;
-            margin-bottom: 20px;
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            border: 2px solid rgba(102, 126, 234, 0.1);
-            box-shadow: inset 0 2px 10px rgba(0, 0, 0, 0.05);
+        @keyframes ripple { to { transform: scale(30); opacity: 0; } }
+        .call-status {
+            margin-top: 16px; padding: 12px 14px; border-radius: 12px; font-size: 13.5px;
+            background: rgba(255, 255, 255, .03); border: 1px dashed var(--line); color: var(--ink-dim);
         }
+        .call-status.ok { border-color: rgba(62, 226, 155, .38); color: #c4f6df; background: rgba(62, 226, 155, .06); }
+        .call-status.warn { border-color: rgba(255, 181, 71, .42); color: #ffe1b3; background: rgba(255, 181, 71, .07); }
 
-        .status-indicator {
-            display: flex;
-            align-items: center;
-            gap: 10px;
+        /* ---------- show timings ---------- */
+        .day-strip { display: flex; gap: 8px; overflow-x: auto; padding: 2px 2px 12px; margin-top: 30px; scrollbar-width: thin; }
+        .day {
+            flex: 1 0 54px; display: flex; flex-direction: column; align-items: center; gap: 1px;
+            padding: 8px 4px; border-radius: 12px; cursor: pointer;
+            border: 1px solid var(--line); background: var(--panel-2); color: var(--ink-dim);
+            transition: transform .3s var(--ease-spring), background .2s, border-color .2s, color .2s;
         }
-
-        .status-dot {
-            width: 12px;
-            height: 12px;
-            border-radius: 50%;
-            animation: pulse 2s infinite;
+        .day .dow { font-size: 11px; letter-spacing: .14em; text-transform: uppercase; }
+        .day .num { font-family: var(--font-display); font-size: 27px; line-height: 1; color: var(--ink); }
+        .day .mon { font-size: 11px; color: var(--ink-faint); }
+        .day .dot { width: 6px; height: 6px; margin-top: 3px; border-radius: 50%; background: transparent; }
+        .day.watching .dot { background: var(--green); box-shadow: 0 0 8px var(--green); }
+        .day:hover { transform: translateY(-3px); border-color: rgba(246, 196, 83, .5); }
+        .day[aria-selected="true"] {
+            background: linear-gradient(180deg, rgba(246, 196, 83, .24), rgba(246, 196, 83, .05));
+            border-color: var(--gold); color: var(--gold-2);
         }
-
-        .status-active {
-            background: #4caf50;
+        .watch-note { font-size: 13px; color: var(--ink-faint); margin-bottom: 14px; }
+        .watch-note b { color: var(--ink-dim); font-weight: 600; }
+        .timings { display: flex; flex-direction: column; gap: 16px; min-height: 150px; }
+        .movie-head { display: flex; align-items: baseline; flex-wrap: wrap; gap: 6px 12px; }
+        .movie-head h3 { font-size: 19px; font-weight: 700; }
+        .movie-head .sum { font-size: 13px; color: var(--ink-faint); }
+        .movie-head .sum b { color: var(--green); font-weight: 600; }
+        .lang-head { display: flex; align-items: center; gap: 8px; margin: 10px 0 8px; font-size: 12px; color: var(--ink-faint); letter-spacing: .1em; text-transform: uppercase; }
+        .lang-head::after { content: ""; flex: 1; border-top: 1px dashed var(--line); }
+        .slots { display: grid; grid-template-columns: repeat(auto-fill, minmax(128px, 1fr)); gap: 10px; }
+        .slot {
+            position: relative; display: flex; flex-direction: column; gap: 2px; min-width: 0;
+            padding: 11px 12px 10px; border-radius: 12px; text-decoration: none;
+            border: 1px solid var(--line); background: var(--panel-2);
+            transition: transform .3s var(--ease-spring), box-shadow .3s, border-color .2s;
+            animation: pop .45s var(--ease-spring) both; animation-delay: calc(var(--n, 0) * 40ms);
         }
-
-        .status-idle {
-            background: #9e9e9e;
+        .slot:hover { transform: translateY(-3px) rotate(-.8deg); border-color: rgba(246, 196, 83, .45); }
+        .slot-time { font-family: var(--font-mono); font-weight: 600; font-size: 17px; font-variant-numeric: tabular-nums; }
+        .slot-meta { font-size: 12px; color: var(--ink-faint); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .slot-badge { margin-top: 5px; align-self: flex-start; font-size: 11.5px; font-weight: 600; padding: 2px 8px; border-radius: 999px; }
+        .slot.is-band { border-color: rgba(62, 226, 155, .65); box-shadow: 0 0 0 1px rgba(62, 226, 155, .22), 0 10px 26px rgba(62, 226, 155, .16); }
+        .slot.is-band .slot-badge { background: rgba(62, 226, 155, .16); color: var(--green); }
+        .slot.is-band::after {
+            content: ""; position: absolute; inset: -1px; border-radius: 12px; pointer-events: none;
+            box-shadow: 0 0 0 0 rgba(62, 226, 155, .5); animation: glow 2s ease-out infinite;
         }
-
-        @keyframes pulse {
-            0%, 100% { opacity: 1; }
-            50% { opacity: 0.5; }
+        @keyframes glow { 70%, 100% { box-shadow: 0 0 0 9px rgba(62, 226, 155, 0); } }
+        .slot.is-open .slot-badge { background: rgba(255, 181, 71, .14); color: var(--amber); }
+        .slot.is-sold .slot-time { text-decoration: line-through; text-decoration-color: var(--red); text-decoration-thickness: 2px; }
+        .slot.is-sold .slot-badge { background: rgba(239, 68, 88, .15); color: #ff9eaa; }
+        .slot.is-closed { opacity: .5; }
+        .slot.is-closed .slot-badge { background: rgba(255, 255, 255, .06); color: var(--ink-faint); }
+        @keyframes pop { from { opacity: 0; transform: translateY(8px) scale(.94); } }
+        .board { display: flex; flex-direction: column; gap: 8px; }
+        .board-title { font-size: 12px; letter-spacing: .13em; text-transform: uppercase; color: var(--ink-faint); }
+        .board-row {
+            display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; align-items: center;
+            width: 100%; text-align: left; padding: 11px 14px; border-radius: 12px; cursor: pointer;
+            background: var(--panel-2); border: 1px solid var(--line);
+            transition: transform .3s var(--ease-spring), border-color .2s;
+            animation: pop .4s var(--ease-spring) both; animation-delay: calc(var(--n, 0) * 35ms);
         }
-
-        .logs-container {
-            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
-            color: #00ff00;
-            padding: 25px;
-            border-radius: 15px;
-            max-height: 250px;
-            overflow-y: auto;
-            font-family: 'Courier New', monospace;
-            font-size: 14px;
-            border: 2px solid rgba(0, 255, 0, 0.2);
-            box-shadow: inset 0 2px 10px rgba(0, 0, 0, 0.5), 0 0 20px rgba(0, 255, 0, 0.1);
-            position: relative;
+        .board-row:hover { transform: translateX(4px); border-color: rgba(246, 196, 83, .5); }
+        .board-row .name { font-weight: 600; overflow-wrap: anywhere; }
+        .board-row .langs { font-size: 12px; color: var(--ink-faint); }
+        .board-row .count { grid-row: 1 / span 2; grid-column: 2; font-size: 12px; color: var(--ink-faint); text-align: right; }
+        .board-row .count b { color: var(--green); font-weight: 600; }
+        .note {
+            padding: 14px; border-radius: 12px; font-size: 13.5px; color: var(--ink-dim);
+            background: rgba(255, 255, 255, .03); border: 1px dashed var(--line);
         }
-
-        .logs-container::before {
-            content: 'TERMINAL';
-            position: absolute;
-            top: 5px;
-            right: 10px;
-            font-size: 10px;
-            color: rgba(0, 255, 0, 0.3);
-            letter-spacing: 2px;
+        .note.error { border-color: rgba(239, 68, 88, .45); color: #ffc3cb; }
+        .note button { margin-left: 6px; }
+        .skeleton {
+            height: 62px; border-radius: 12px;
+            background: linear-gradient(100deg, var(--panel-2) 30%, var(--panel-3) 50%, var(--panel-2) 70%) 0 0 / 300% 100%;
+            animation: shimmer 1.3s linear infinite;
         }
+        @keyframes shimmer { from { background-position: 100% 0; } to { background-position: 0 0; } }
+        .read-at { font-size: 12px; color: var(--ink-faint); }
 
-        .logs-container::-webkit-scrollbar {
-            width: 8px;
+        /* ---------- projection room ---------- */
+        .proj-stage { position: relative; height: 130px; margin: 4px 0 16px; }
+        .proj { position: absolute; left: 0; top: 10px; width: 118px; height: 112px; }
+        .reel {
+            position: absolute; top: 0; width: 48px; height: 48px; border-radius: 50%;
+            border: 3px solid #4d4266;
+            background: repeating-conic-gradient(#2d2642 0 30deg, #3e3558 30deg 60deg);
         }
-
-        .logs-container::-webkit-scrollbar-track {
-            background: rgba(0, 0, 0, 0.3);
-            border-radius: 10px;
+        .reel i { position: absolute; inset: 16px; border-radius: 50%; background: var(--gold-deep); }
+        .reel.r1 { left: 4px; top: 6px; }
+        .reel.r2 { left: 52px; top: -2px; width: 56px; height: 56px; }
+        .reel.r2 i { inset: 19px; }
+        .proj-body {
+            position: absolute; left: 6px; right: 0; bottom: 6px; height: 52px; border-radius: 12px;
+            background: linear-gradient(180deg, #3b3252, #231d33); border: 1px solid #4d4266;
         }
-
-        .logs-container::-webkit-scrollbar-thumb {
-            background: rgba(0, 255, 0, 0.3);
-            border-radius: 10px;
+        .proj-body::before { content: ""; position: absolute; left: 12px; top: 14px; width: 40px; height: 4px; border-radius: 2px; background: #4d4266; box-shadow: 0 9px 0 #4d4266, 0 18px 0 #4d4266; }
+        .lens {
+            position: absolute; right: -9px; bottom: 21px; width: 24px; height: 24px; border-radius: 50%;
+            background: radial-gradient(circle at 35% 35%, #fff, #a9c1ff 40%, #2b2540 72%);
+            border: 3px solid #4d4266;
         }
-
-        .logs-container::-webkit-scrollbar-thumb:hover {
-            background: rgba(0, 255, 0, 0.5);
+        .proj-beam {
+            position: absolute; left: 122px; right: 104px; top: 4px; bottom: 4px;
+            clip-path: polygon(0 66%, 100% 0, 100% 100%, 0 82%);
+            background: linear-gradient(90deg, rgba(255, 242, 205, .6), rgba(255, 242, 205, .07));
+            opacity: 0; transition: opacity .6s;
         }
-
-        .log-entry {
-            margin-bottom: 5px;
+        .dust { position: absolute; width: 3px; height: 3px; border-radius: 50%; background: rgba(255, 244, 214, .9); animation: dust 5s linear infinite; }
+        .dust:nth-child(1) { left: 20%; top: 55%; }
+        .dust:nth-child(2) { left: 45%; top: 35%; animation-delay: -1.6s; animation-duration: 6s; }
+        .dust:nth-child(3) { left: 70%; top: 60%; animation-delay: -3s; }
+        .dust:nth-child(4) { left: 85%; top: 25%; animation-delay: -.8s; animation-duration: 7s; }
+        @keyframes dust { 0% { transform: translate(0, 0); opacity: 0; } 20% { opacity: 1; } 100% { transform: translate(26px, -22px); opacity: 0; } }
+        .screen-mini {
+            position: absolute; right: 0; top: 6px; bottom: 6px; width: 104px; padding: 6px;
+            display: grid; place-items: center; text-align: center; border-radius: 8px;
+            background: #0d0a14; border: 2px solid #3a3150;
+            font-family: var(--font-display); font-size: 21px; letter-spacing: .07em; line-height: 1.05; color: var(--ink-faint);
+            transition: color .3s, box-shadow .3s, background .3s, border-color .3s;
         }
-
-        .log-info { color: #00ff00; }
-        .log-error { color: #ff4444; }
-        .log-warning { color: #ffaa00; }
-
-        .shows-grid {
-            display: grid;
-            grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
-            gap: 20px;
-            margin-top: 20px;
+        .projector[data-state="active"] .reel, .projector[data-state="found"] .reel { animation: spin 1.6s linear infinite; }
+        .projector[data-state="active"] .reel.r2, .projector[data-state="found"] .reel.r2 { animation-duration: 2.3s; }
+        .projector[data-state="warn"] .reel { animation: spin 5s linear infinite; }
+        .projector[data-state="active"] .proj-beam, .projector[data-state="found"] .proj-beam { opacity: 1; animation: flicker 3s steps(1) infinite; }
+        .projector[data-state="warn"] .proj-beam { opacity: .45; }
+        .projector[data-state="active"] .screen-mini { color: var(--ink); background: #1b1727; box-shadow: inset 0 0 26px rgba(255, 242, 205, .2); }
+        .projector[data-state="found"] .screen-mini { color: var(--green); border-color: var(--green); box-shadow: 0 0 24px rgba(62, 226, 155, .35), inset 0 0 26px rgba(62, 226, 155, .18); animation: beat 1.1s ease-in-out infinite; }
+        .projector[data-state="warn"] .screen-mini { color: var(--amber); border-color: rgba(255, 181, 71, .6); }
+        .projector[data-state="lost"] .screen-mini { color: var(--red); border-color: rgba(239, 68, 88, .6); }
+        .projector.flash .screen-mini { animation: flash .7s ease-out; }
+        @keyframes spin { to { transform: rotate(360deg); } }
+        @keyframes flicker { 0%, 100% { opacity: 1; } 46% { opacity: .78; } 47% { opacity: 1; } 72% { opacity: .9; } 73% { opacity: 1; } }
+        @keyframes beat { 50% { transform: scale(1.05); } }
+        @keyframes flash { from { background: #fff4d6; color: #1b1206; } }
+        .status-line { display: flex; align-items: flex-start; gap: 10px; font-weight: 600; min-height: 24px; }
+        .status-line span:last-child { min-width: 0; overflow-wrap: anywhere; }
+        .status-dot { width: 12px; height: 12px; margin-top: 5px; border-radius: 50%; flex: 0 0 auto; }
+        .status-idle { background: #6f6784; }
+        .status-active { background: var(--green); animation: pulse 1.8s infinite; }
+        .status-warning { background: var(--amber); animation: pulse-warn 1.8s infinite; }
+        .status-error { background: var(--red); }
+        @keyframes pulse { 0% { box-shadow: 0 0 0 0 rgba(62, 226, 155, .6); } 70%, 100% { box-shadow: 0 0 0 10px rgba(62, 226, 155, 0); } }
+        @keyframes pulse-warn { 0% { box-shadow: 0 0 0 0 rgba(255, 181, 71, .6); } 70%, 100% { box-shadow: 0 0 0 10px rgba(255, 181, 71, 0); } }
+        .meta-row {
+            display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px;
+            margin-top: 10px; font-size: 13px; color: var(--ink-faint); font-variant-numeric: tabular-nums;
         }
+        .next { display: inline-flex; align-items: center; gap: 6px; }
+        .ring { width: 18px; height: 18px; transform: rotate(-90deg); }
+        .ring circle { fill: none; stroke-width: 3; }
+        .ring .bg { stroke: var(--line); }
+        .ring .fg { stroke: var(--gold); stroke-linecap: round; transition: stroke-dashoffset 1s linear; }
 
+        /* ---------- activity log ---------- */
+        .logs {
+            height: 268px; overflow-y: auto; padding: 8px; border-radius: 12px;
+            background: #0a0810; border: 1px solid var(--line);
+            font-family: var(--font-mono); font-size: 12.5px; line-height: 1.55;
+        }
+        .log-entry { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 10px; padding: 5px 8px; border-radius: 8px; animation: log-in .4s var(--ease-out) both; }
+        .log-entry time { color: #6f6784; white-space: nowrap; }
+        .log-entry span { overflow-wrap: anywhere; }
+        .log-info span { color: #ddd6ea; }
+        .log-warning { background: rgba(255, 181, 71, .06); }
+        .log-warning span { color: #ffd79c; }
+        .log-error { background: rgba(239, 68, 88, .08); }
+        .log-error span { color: #ffb0ba; }
+        @keyframes log-in { from { opacity: 0; transform: translateX(-12px); } }
+
+        /* ---------- live watch ---------- */
+        .shows-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); gap: 14px; }
         .show-card {
-            background: linear-gradient(135deg, #ffffff 0%, #f8f9fa 100%);
-            border: 2px solid #e0e0e0;
-            border-radius: 15px;
-            padding: 25px;
-            transition: all 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
-            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.1);
-            position: relative;
-            overflow: hidden;
+            position: relative; display: grid; grid-template-columns: 76px minmax(0, 1fr);
+            border-radius: 14px; overflow: hidden; background: var(--panel-2); border: 1px solid var(--line);
+            animation: pop .5s var(--ease-spring) both; animation-delay: calc(var(--n, 0) * 45ms);
         }
-
-        .show-card::before {
-            content: '';
-            position: absolute;
-            top: 0;
-            left: 0;
-            width: 100%;
-            height: 4px;
-            background: linear-gradient(90deg, #667eea, #764ba2);
-            transform: scaleX(0);
-            transition: transform 0.3s ease;
+        .show-stub {
+            display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
+            padding: 10px 6px; background: linear-gradient(180deg, #30274a, #221d31);
+            border-right: 2px dashed rgba(246, 196, 83, .26);
         }
-
-        .show-card:hover::before {
-            transform: scaleX(1);
+        .show-stub .num { font-family: var(--font-display); font-size: 36px; line-height: 1; }
+        .show-stub .dow, .show-stub .mon { font-size: 11px; letter-spacing: .14em; text-transform: uppercase; color: var(--ink-faint); }
+        .show-main { padding: 12px 14px; display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+        .show-title { font-weight: 700; padding-right: 64px; overflow-wrap: anywhere; }
+        .show-row { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 13px; color: var(--ink-dim); }
+        .show-seats { font-size: 12px; color: var(--ink-faint); overflow-wrap: anywhere; }
+        .price-tag { font-family: var(--font-mono); font-weight: 600; }
+        .price-tag.cheap { color: var(--green); }
+        .badge { font-size: 11.5px; font-weight: 600; padding: 2px 8px; border-radius: 999px; }
+        .badge-available { background: rgba(62, 226, 155, .14); color: var(--green); }
+        .badge-unavailable { background: rgba(239, 68, 88, .15); color: #ff9eaa; }
+        .show-card.matching { border-color: rgba(62, 226, 155, .7); box-shadow: 0 0 0 1px rgba(62, 226, 155, .3), 0 14px 32px rgba(62, 226, 155, .18); }
+        .stamp {
+            position: absolute; right: 10px; top: 10px; padding: 0 7px; border-radius: 6px;
+            border: 2px solid var(--green); color: var(--green);
+            font-family: var(--font-display); font-size: 17px; letter-spacing: .08em;
+            transform: rotate(9deg); animation: stamp .55s var(--ease-spring) .25s both;
         }
-
-        .show-card.matching {
-            border-color: #4caf50;
-            background: linear-gradient(135deg, #e8f5e9 0%, #f1f8f4 100%);
-            box-shadow: 0 8px 25px rgba(76, 175, 80, 0.3);
-            animation: pulse-border 2s infinite;
+        @keyframes stamp { from { opacity: 0; transform: rotate(9deg) scale(2.4); } }
+        .empty { grid-column: 1 / -1; display: grid; place-items: center; gap: 10px; padding: 30px 12px; text-align: center; color: var(--ink-faint); }
+        .clapper { width: 64px; height: 56px; position: relative; }
+        .clapper .base { position: absolute; left: 0; right: 0; bottom: 0; height: 38px; border-radius: 6px; background: #2d2642; border: 2px solid #4d4266; }
+        .clapper .top {
+            position: absolute; left: 0; right: 0; top: 4px; height: 14px; border-radius: 4px; transform-origin: 3px 12px;
+            background: repeating-linear-gradient(-55deg, #f7f0e3 0 7px, #2d2642 7px 14px); border: 2px solid #4d4266;
+            animation: clap 2.6s ease-in-out infinite;
         }
+        @keyframes clap { 0%, 70%, 100% { transform: rotate(-18deg); } 80% { transform: rotate(0); } 85% { transform: rotate(-6deg); } 90% { transform: rotate(0); } }
 
-        @keyframes pulse-border {
-            0%, 100% {
-                box-shadow: 0 8px 25px rgba(76, 175, 80, 0.3), 0 0 0 0 rgba(76, 175, 80, 0.4);
+        /* ---------- pop-ups, toasts, hand, confetti ---------- */
+        .notice {
+            position: fixed; z-index: 900; top: 20px; right: 20px; width: min(390px, calc(100vw - 32px));
+            padding: 20px; border-radius: 18px;
+            background: linear-gradient(180deg, #2a2038, #17121f);
+            border: 1px solid rgba(62, 226, 155, .55);
+            box-shadow: 0 30px 64px rgba(0, 0, 0, .65), 0 0 0 4px rgba(62, 226, 155, .12);
+            animation: notice-in .75s var(--ease-spring) both;
+        }
+        .notice.out { animation: notice-out .45s var(--ease-out) forwards; }
+        @keyframes notice-in { from { opacity: 0; transform: translateY(-36px) rotate(-5deg) scale(.88); } }
+        @keyframes notice-out { to { opacity: 0; transform: translateX(48px) rotate(4deg); } }
+        .notice h3 { font-family: var(--font-display); font-weight: 400; font-size: 32px; letter-spacing: .06em; color: var(--green); line-height: 1; padding-right: 30px; }
+        .notice .what { margin-top: 10px; font-size: 18px; font-weight: 700; overflow-wrap: anywhere; }
+        .notice .line { margin-top: 4px; font-size: 13.5px; color: var(--ink-dim); overflow-wrap: anywhere; }
+        .notice .price { margin-top: 6px; font-family: var(--font-mono); font-size: 18px; font-weight: 600; color: var(--green); }
+        .notice .book {
+            display: flex; align-items: center; justify-content: center; height: 48px; margin-top: 16px;
+            border-radius: 12px; text-decoration: none; font-weight: 700; color: #2a1904;
+            background: linear-gradient(180deg, var(--gold-2), var(--gold) 45%, var(--gold-deep));
+        }
+        .notice .close {
+            position: absolute; top: 12px; right: 12px; width: 30px; height: 30px; border-radius: 8px;
+            border: 1px solid var(--line); background: transparent; color: var(--ink-dim); cursor: pointer;
+        }
+        .toasts {
+            position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%); z-index: 950;
+            display: flex; flex-direction: column; align-items: center; gap: 8px; pointer-events: none;
+            width: min(520px, calc(100vw - 32px));
+        }
+        .toast {
+            padding: 11px 16px; border-radius: 12px; font-size: 14px; text-align: center;
+            background: #221d31; border: 1px solid var(--line); box-shadow: 0 14px 32px rgba(0, 0, 0, .55);
+            animation: toast-in .5s var(--ease-spring) both;
+        }
+        .toast.error { border-color: rgba(239, 68, 88, .65); }
+        .toast.ok { border-color: rgba(62, 226, 155, .6); }
+        .toast.out { animation: toast-out .35s ease-in forwards; }
+        @keyframes toast-in { from { opacity: 0; transform: translateY(18px) scale(.95); } }
+        @keyframes toast-out { to { opacity: 0; transform: translateY(10px); } }
+        .shake { animation: shake .45s ease-in-out; }
+        @keyframes shake { 20%, 60% { transform: translateX(-7px); } 40%, 80% { transform: translateX(7px); } }
+        .hand {
+            position: fixed; left: 0; top: 0; width: 64px; height: 64px; z-index: 1000;
+            pointer-events: none; opacity: 0; filter: drop-shadow(0 10px 14px rgba(0, 0, 0, .5));
+        }
+        .fly-ticket {
+            position: fixed; left: 0; top: 0; z-index: 999; pointer-events: none; white-space: nowrap;
+            padding: 7px 14px; border-radius: 8px; font-weight: 700; font-size: 13px; color: #2a1904;
+            background: linear-gradient(180deg, var(--gold-2), var(--gold));
+            box-shadow: 0 12px 24px rgba(0, 0, 0, .45);
+        }
+        .confetti { position: fixed; left: 0; top: 0; z-index: 998; width: 8px; height: 12px; border-radius: 2px; pointer-events: none; }
+        .confetti.pop { width: auto; height: auto; font-size: 17px; background: none; }
+
+        /* ---------- small screens and reduced motion ---------- */
+        @media (max-width: 900px) {
+            .row.top, .row.mid { grid-template-columns: minmax(0, 1fr); }
+        }
+        @media (max-width: 520px) {
+            .stage { padding: 0 14px 40px; }
+            .marquee { padding: 32px 18px 24px; margin-top: 18px; }
+            .card { padding: 18px; }
+            .form-grid { grid-template-columns: minmax(0, 1fr); }
+            .actions .btn { flex: 1 1 100%; }
+            .proj-stage { transform: scale(.92); transform-origin: left center; width: 108%; }
+        }
+        @media (prefers-reduced-motion: reduce) {
+            *, *::before, *::after {
+                animation-duration: .01ms !important; animation-iteration-count: 1 !important;
+                animation-delay: 0s !important; transition-duration: .01ms !important;
             }
-            50% {
-                box-shadow: 0 8px 25px rgba(76, 175, 80, 0.3), 0 0 0 10px rgba(76, 175, 80, 0);
-            }
-        }
-
-        .show-card:hover {
-            transform: translateY(-8px) scale(1.02);
-            box-shadow: 0 12px 35px rgba(0, 0, 0, 0.2);
-        }
-
-        .show-header {
-            font-size: 18px;
-            font-weight: bold;
-            color: #333;
-            margin-bottom: 10px;
-        }
-
-        .show-details {
-            color: #666;
-            line-height: 1.8;
-        }
-
-        .show-details div {
-            display: flex;
-            justify-content: space-between;
-            margin-bottom: 5px;
-        }
-
-        .price-tag {
-            display: inline-block;
-            background: #667eea;
-            color: white;
-            padding: 5px 15px;
-            border-radius: 20px;
-            font-weight: bold;
-        }
-
-        .price-tag.cheap {
-            background: #4caf50;
-        }
-
-        .badge {
-            display: inline-block;
-            padding: 3px 8px;
-            border-radius: 4px;
-            font-size: 12px;
-            font-weight: bold;
-        }
-
-        .badge-available {
-            background: #4caf50;
-            color: white;
-        }
-
-        .badge-unavailable {
-            background: #f44336;
-            color: white;
-        }
-
-        .notification-popup {
-            position: fixed;
-            top: 20px;
-            right: 20px;
-            background: linear-gradient(135deg, #ffffff 0%, #f0f9ff 100%);
-            padding: 25px;
-            border-radius: 15px;
-            box-shadow: 0 15px 50px rgba(0, 0, 0, 0.4), 0 0 0 2px rgba(76, 175, 80, 0.3);
-            max-width: 450px;
-            z-index: 1000;
-            animation: slideInBounce 0.6s cubic-bezier(0.68, -0.55, 0.265, 1.55);
-            border-left: 5px solid #4caf50;
-        }
-
-        @keyframes slideInBounce {
-            from {
-                transform: translateX(500px) scale(0.8);
-                opacity: 0;
-            }
-            60% {
-                transform: translateX(-20px) scale(1.05);
-                opacity: 1;
-            }
-            to {
-                transform: translateX(0) scale(1);
-                opacity: 1;
-            }
-        }
-
-        .notification-header {
-            font-size: 22px;
-            font-weight: bold;
-            background: linear-gradient(135deg, #4caf50, #2e7d32);
-            -webkit-background-clip: text;
-            -webkit-text-fill-color: transparent;
-            background-clip: text;
-            margin-bottom: 15px;
-            display: flex;
-            align-items: center;
-            gap: 10px;
-        }
-
-        .notification-popup .upi-button {
-            display: inline-block;
-            margin-top: 15px;
-            padding: 12px 25px;
-            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-            color: white;
-            text-decoration: none;
-            border-radius: 10px;
-            font-weight: 600;
-            text-align: center;
-            transition: all 0.3s ease;
-            box-shadow: 0 5px 15px rgba(102, 126, 234, 0.4);
-        }
-
-        .notification-popup .upi-button:hover {
-            transform: translateY(-2px);
-            box-shadow: 0 8px 20px rgba(102, 126, 234, 0.5);
-        }
-
-        .empty-state {
-            text-align: center;
-            padding: 40px;
-            color: #999;
-        }
-
-        .empty-state svg {
-            width: 100px;
-            height: 100px;
-            margin-bottom: 20px;
-            opacity: 0.3;
-        }
-
-        @keyframes slideOut {
-            to {
-                transform: translateX(500px);
-                opacity: 0;
-            }
-        }
-
-        /* Glow effect for labels */
-        .form-group label {
-            position: relative;
-            display: inline-block;
-        }
-
-        h2, h3 {
-            color: #333;
-            font-weight: 700;
-            text-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+            .curtain, .beam, .grain { display: none; }
         }
     </style>
 </head>
 <body>
-    <div class="container">
-        <div class="header">
-            <h1>🎬 BMS Ticket Monitor</h1>
-            <p>Automated ticket availability monitoring for BookMyShow</p>
+    <div class="house" aria-hidden="true">
+        <div class="beam left"></div>
+        <div class="beam right"></div>
+        <div class="grain"></div>
+    </div>
+    <div class="curtain left" aria-hidden="true"></div>
+    <div class="curtain right" aria-hidden="true"></div>
+
+    <main class="stage">
+        <header class="marquee">
+            <div class="bulbs" aria-hidden="true"></div>
+            <h1>BMS Ticket Monitor</h1>
+            <p>Phones you the moment ₹60 tickets open on BookMyShow</p>
+            <div class="placard"><span class="tag">Now watching</span><span id="theatreName">Cinepolis BSR Mall</span></div>
+        </header>
+
+        <div class="row top">
+            <section class="card ticket" style="--i: 0" aria-labelledby="setupTitle">
+                <div class="card-head">
+                    <h2 id="setupTitle">Book the watch</h2>
+                    <span class="spacer"></span>
+                    <span class="pill" id="watchPill">Not watching</span>
+                </div>
+                <div class="perf" aria-hidden="true"></div>
+
+                <div class="form-grid">
+                    <div class="field span-2">
+                        <label for="movieName">Movie name <span class="req">*</span></label>
+                        <div class="combo" id="movieCombo">
+                            <span class="combo-icon" aria-hidden="true">🎬</span>
+                            <input class="input" type="text" id="movieName" placeholder="Type a movie or pick one from the list"
+                                   role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="movieList"
+                                   autocomplete="off" spellcheck="false" required>
+                            <button type="button" class="combo-toggle" id="movieToggle" tabindex="-1" aria-label="Show the movies on BookMyShow">
+                                <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M2 5l5 5 5-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                            </button>
+                            <ul class="combo-list" id="movieList" role="listbox" aria-label="Movies on the theatre page" hidden></ul>
+                        </div>
+                        <small class="hint" id="movieHint">Pick from the theatre page, or type the name if booking hasn't opened yet. Add the language to watch one version, e.g. <i>Ramayana (Tamil)</i>.</small>
+                    </div>
+
+                    <div class="field">
+                        <label for="date">Date</label>
+                        <input class="input" type="date" id="date">
+                        <small class="hint" id="dateHint">Leave empty to watch today and the next few days</small>
+                    </div>
+
+                    <div class="field">
+                        <span class="label" id="bandLabel">Price band</span>
+                        <div class="band" role="group" aria-labelledby="bandLabel">
+                            <div class="money"><input class="input" type="number" id="minPrice" value="50" min="0" step="0.01" aria-label="Min price in rupees"></div>
+                            <span class="dash">–</span>
+                            <div class="money"><input class="input" type="number" id="maxPrice" value="70" min="0" step="0.01" aria-label="Max price in rupees"></div>
+                        </div>
+                        <small class="hint">Calls you when a seat in this band opens</small>
+                    </div>
+
+                    <div class="field span-2">
+                        <label for="mobile">Mobile number to call</label>
+                        <input class="input" type="tel" id="mobile" placeholder="10-digit mobile" autocomplete="tel">
+                        <small class="hint">Leave empty to use TWILIO_TO_PHONE from .env</small>
+                    </div>
+                </div>
+
+                <div class="actions">
+                    <button class="btn btn-start" id="startBtn" type="button"><span class="btn-ico" aria-hidden="true">🎟️</span>Start monitoring</button>
+                    <button class="btn btn-stop" id="stopBtn" type="button" disabled><span class="btn-ico" aria-hidden="true">⏹</span>Stop</button>
+                    <button class="btn btn-call" id="testCallBtn" type="button"><span class="btn-ico" aria-hidden="true">📞</span>Test call</button>
+                </div>
+
+                <div class="call-status" id="callStatus">Checking phone call setup…</div>
+            </section>
+
+            <section class="card ticket" style="--i: 1" aria-labelledby="timingsTitle">
+                <div class="card-head">
+                    <h2 id="timingsTitle">Show timings</h2>
+                    <span class="spacer"></span>
+                    <span class="read-at" id="readAt"></span>
+                    <button class="icon-btn" id="refreshTimings" type="button" aria-label="Read the theatre page again">
+                        <svg width="15" height="15" viewBox="0 0 16 16" aria-hidden="true"><path d="M13.5 8a5.5 5.5 0 1 1-1.6-3.9M13.5 2.5v3h-3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                    </button>
+                </div>
+                <div class="perf" aria-hidden="true"></div>
+                <div class="day-strip" id="dayStrip" role="tablist" aria-label="Day"></div>
+                <p class="watch-note" id="watchNote"></p>
+                <div class="timings" id="timings" aria-live="polite"></div>
+            </section>
         </div>
 
-        <div class="card">
-            <h2 style="margin-bottom: 20px;">⚙️ Configuration</h2>
-            
-            <div class="form-grid">
-                <div class="form-group">
-                    <label for="movieName">Movie Name *</label>
-                    <input type="text" id="movieName" placeholder="e.g., Kaantha" required>
+        <div class="row mid">
+            <section class="card projector" id="projector" data-state="idle" style="--i: 2" aria-labelledby="statusTitle">
+                <div class="card-head">
+                    <h2 id="statusTitle">Projection room</h2>
+                    <span class="spacer"></span>
+                    <span class="pill" id="checkCount" hidden></span>
                 </div>
-
-                <div class="form-group">
-                    <label for="date">Date *</label>
-                    <input type="date" id="date" required>
+                <div class="proj-stage" aria-hidden="true">
+                    <div class="proj">
+                        <div class="reel r1"><i></i></div>
+                        <div class="reel r2"><i></i></div>
+                        <div class="proj-body"></div>
+                        <div class="lens" id="projLens"></div>
+                    </div>
+                    <div class="proj-beam"><span class="dust"></span><span class="dust"></span><span class="dust"></span><span class="dust"></span></div>
+                    <div class="screen-mini" id="screenMini">IDLE</div>
                 </div>
-
-                <div class="form-group">
-                    <label for="minPrice">Min Price (₹)</label>
-                    <input type="number" id="minPrice" value="54" min="0" step="0.01">
-                </div>
-
-                <div class="form-group">
-                    <label for="maxPrice">Max Price (₹)</label>
-                    <input type="number" id="maxPrice" value="70" min="0" step="0.01">
-                </div>
-
-                <div class="form-group">
-                    <label for="ticketCount">Ticket Count</label>
-                    <input type="number" id="ticketCount" value="1" min="1" max="10">
-                </div>
-
-                <div class="form-group">
-                    <label for="email">Email *</label>
-                    <input type="email" id="email" value="manikandaprabu512@gmail.com" placeholder="your@email.com" required>
-                </div>
-
-                <div class="form-group">
-                    <label for="mobile">Mobile Number *</label>
-                    <input type="tel" id="mobile" value="8682084457" placeholder="10-digit mobile" required>
-                </div>
-
-                <div class="form-group">
-                    <label for="upiId">UPI ID *</label>
-                    <input type="text" id="upiId" value="8682084457@superyes" placeholder="name@okicici" required>
-                </div>
-            </div>
-
-            <div class="button-group">
-                <button class="btn-start" id="startBtn" onclick="startMonitoring()">
-                    🚀 Start Monitoring
-                </button>
-                <button class="btn-stop" id="stopBtn" onclick="stopMonitoring()" disabled>
-                    ⏹️ Stop Monitoring
-                </button>
-            </div>
-        </div>
-
-        <div class="card">
-            <div class="status-bar">
-                <div class="status-indicator">
-                    <div class="status-dot status-idle" id="statusDot"></div>
+                <div class="status-line" role="status">
+                    <span class="status-dot status-idle" id="statusDot"></span>
                     <span id="statusText">Idle</span>
                 </div>
-                <div id="lastCheck" style="color: #666; font-size: 14px;">
-                    Last check: Never
+                <div class="meta-row">
+                    <span id="lastCheck">Last check: Never</span>
+                    <span class="next" id="nextWrap" hidden>
+                        <svg class="ring" viewBox="0 0 20 20" aria-hidden="true"><circle class="bg" cx="10" cy="10" r="8"/><circle class="fg" id="ringFg" cx="10" cy="10" r="8"/></svg>
+                        <span id="nextCheck"></span>
+                    </span>
                 </div>
-            </div>
+            </section>
 
-            <h3 style="margin-bottom: 10px;">📋 Activity Logs</h3>
-            <div class="logs-container" id="logs">
-                <div class="log-entry log-info">System ready. Configure and click Start Monitoring.</div>
-            </div>
+            <section class="card" style="--i: 3" aria-labelledby="logTitle">
+                <div class="card-head">
+                    <h2 id="logTitle">Activity</h2>
+                    <span class="spacer"></span>
+                    <button class="icon-btn" id="clearLogs" type="button">Clear</button>
+                </div>
+                <div class="logs" id="logs" role="log" aria-live="polite"></div>
+            </section>
         </div>
 
-        <div class="card">
-            <h2 style="margin-bottom: 20px;">🎫 Available Shows</h2>
-            <div class="shows-grid" id="showsGrid">
-                <div class="empty-state">
-                    <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 4v16M17 4v16M3 8h4m10 0h4M3 12h18M3 16h4m10 0h4M4 20h16a1 1 0 001-1V5a1 1 0 00-1-1H4a1 1 0 00-1 1v14a1 1 0 001 1z"></path>
-                    </svg>
-                    <p>No shows loaded yet. Start monitoring to see available shows.</p>
-                </div>
+        <section class="card" style="--i: 4" aria-labelledby="liveTitle">
+            <div class="card-head">
+                <h2 id="liveTitle">Live watch</h2>
+                <span class="spacer"></span>
+                <span class="pill" id="liveCount" hidden></span>
             </div>
-        </div>
+            <div class="shows-grid" id="showsGrid"></div>
+        </section>
+    </main>
+
+    <div class="hand" id="hand" aria-hidden="true">
+        <svg viewBox="0 0 64 64" width="64" height="64">
+            <defs>
+                <linearGradient id="glove" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0" stop-color="#ffffff"/>
+                    <stop offset="1" stop-color="#e6dccb"/>
+                </linearGradient>
+            </defs>
+            <path d="M19.5 7.5c0-2.6 4.6-2.6 4.6 0v18.2l1.6-.6c0-2.6 4.4-2.6 4.4 0v1.4l1.3-.4c.2-2.4 4.4-2.4 4.5.3v1.2c.7-2.1 4.4-1.8 4.6.7v13.4c0 8.6-5.6 14.8-13.6 14.8h-1.4c-5.2 0-8.6-2.4-11.2-6.8l-5.6-9.6c-1.5-2.6 1.9-5 4.1-3l6.7 6.1z"
+                  fill="url(#glove)" stroke="#16121f" stroke-width="2.2" stroke-linejoin="round"/>
+            <path d="M24.1 26v8.6M30.1 26.6v7.8M35.9 27.8v7" stroke="#16121f" stroke-width="1.8" stroke-linecap="round" opacity=".45"/>
+            <path d="M15 53c3 4.4 6.9 6.6 12.3 6.6h3.2c3.9 0 7.3-1.4 9.8-3.9" fill="none" stroke="#f6c453" stroke-width="3.2" stroke-linecap="round"/>
+        </svg>
     </div>
+    <div class="toasts" id="toasts" aria-live="polite"></div>
 
     <script>
-        const socket = io();
-        let isMonitoring = false;
+    (() => {
+        'use strict';
+        const $ = (id) => document.getElementById(id);
+        const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        const state = {
+            monitoring: false, cfg: null, viewDay: null,
+            days: new Map(),   // "date|min|max" -> {loading, data, error}
+            monitorDate: null, lastStatus: null
+        };
+        let countdown = null;
+        let connectionLost = false;
+        let lostText = '';
 
-        // Set default date to today
-        document.getElementById('date').valueAsDate = new Date();
+        // Show data comes from BookMyShow, so escape it before putting it in HTML
+        function escapeHtml(value) {
+            return String(value ?? '').replace(/[&<>"']/g, c => ({
+                '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+            }[c]));
+        }
+        const norm = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+        const money = (n) => Number.isInteger(Number(n)) ? String(Number(n)) : Number(n).toFixed(2);
 
-        // Socket event handlers
-        socket.on('connect', () => {
-            addLog('Connected to server', 'info');
+        // ---------- dates: the theatre's day (IST), whatever the laptop's time zone ----------
+        const pad = (n) => String(n).padStart(2, '0');
+        const isoOf = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+        const dateOf = (iso) => { const [y, m, d] = iso.split('-').map(Number); return new Date(y, m - 1, d); };
+        const plusDays = (iso, n) => { const x = dateOf(iso); x.setDate(x.getDate() + n); return isoOf(x); };
+        const IST = new Intl.DateTimeFormat('en', { timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit' });
+        const todayIso = () => {
+            const p = Object.fromEntries(IST.formatToParts(new Date()).map(x => [x.type, x.value]));
+            return `${p.year}-${p.month}-${p.day}`;
+        };
+        const DOW = new Intl.DateTimeFormat('en-IN', { weekday: 'short' });
+        const MON = new Intl.DateTimeFormat('en-IN', { month: 'short' });
+        function dayName(iso) {
+            const today = todayIso();
+            if (iso === today) return 'today';
+            if (iso === plusDays(today, 1)) return 'tomorrow';
+            const d = dateOf(iso);
+            return `${DOW.format(d)} ${d.getDate()} ${MON.format(d)}`;
+        }
+        const daysAhead = () => (state.cfg && state.cfg.days_ahead) || 7;
+
+        // ---------- toasts, ripple, confetti ----------
+        function toast(message, kind = 'info') {
+            const t = document.createElement('div');
+            t.className = `toast ${kind}`;
+            t.textContent = message;
+            $('toasts').appendChild(t);
+            setTimeout(() => { t.classList.add('out'); setTimeout(() => t.remove(), 400); }, 4200);
+        }
+        function shake(el) {
+            el.classList.remove('shake');
+            void el.offsetWidth;
+            el.classList.add('shake');
+        }
+        document.addEventListener('pointerdown', (e) => {
+            const btn = e.target.closest('.btn');
+            if (!btn || btn.disabled || reduceMotion) return;
+            const r = btn.getBoundingClientRect();
+            const s = document.createElement('span');
+            s.className = 'ripple';
+            s.style.left = `${e.clientX - r.left}px`;
+            s.style.top = `${e.clientY - r.top}px`;
+            btn.appendChild(s);
+            s.addEventListener('animationend', () => s.remove());
         });
+        const CONFETTI = ['#f6c453', '#ffdf8a', '#ef4458', '#3ee29b', '#7cc4ff', '#f7f0e3'];
+        function burst(x, y, count = 36) {
+            if (reduceMotion) return;
+            for (let i = 0; i < count; i++) {
+                const p = document.createElement('i');
+                p.className = 'confetti';
+                if (Math.random() < .18) { p.classList.add('pop'); p.textContent = '🍿'; }
+                else p.style.background = CONFETTI[i % CONFETTI.length];
+                document.body.appendChild(p);
+                const angle = Math.random() * Math.PI * 2;
+                const speed = 90 + Math.random() * 170;
+                const dx = Math.cos(angle) * speed, dy = Math.sin(angle) * speed - 120;
+                const turn = (Math.random() - .5) * 720;
+                p.animate([
+                    { transform: `translate(${x}px, ${y}px) rotate(0deg)`, opacity: 1 },
+                    { transform: `translate(${x + dx * .6}px, ${y + dy * .6}px) rotate(${turn / 2}deg)`, opacity: 1, offset: .5 },
+                    { transform: `translate(${x + dx}px, ${y + dy + 230}px) rotate(${turn}deg)`, opacity: 0 }
+                ], { duration: 1100 + Math.random() * 700, easing: 'cubic-bezier(.2,.6,.4,1)' })
+                    .finished.then(() => p.remove(), () => p.remove());
+            }
+        }
 
-        socket.on('status_update', (data) => {
-            updateStatus(data);
-        });
+        // ---------- the glove: taps buttons and drags the ticket into the projector ----------
+        const hand = $('hand');
+        const TIP = { x: 22, y: 6 };   // fingertip inside the 64px glove
+        let handBusy = false;
+        let handAt = null;
+        const center = (el) => { const r = el.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; };
+        const pose = (p, extra = '') => `translate(${p.x - TIP.x}px, ${p.y - TIP.y}px) ${extra}`;
+        function glide(frames, duration, easing = 'cubic-bezier(.2,.8,.2,1)') {
+            hand.getAnimations().forEach(a => a.cancel());
+            return hand.animate(frames, { duration, easing, fill: 'forwards' }).finished;
+        }
+        async function tap(el) {
+            const p = center(el);
+            const from = handAt || { x: p.x + 170, y: p.y + 150 };
+            await glide([
+                { opacity: handAt ? 1 : 0, transform: pose(from, 'rotate(-18deg)') },
+                { opacity: 1, transform: pose({ x: p.x + 8, y: p.y + 10 }, 'rotate(-6deg)'), offset: .6 },
+                { opacity: 1, transform: pose(p, 'rotate(0deg) scale(.84)'), offset: .8 },
+                { opacity: 1, transform: pose({ x: p.x + 3, y: p.y + 3 }, 'rotate(-4deg) scale(1)') }
+            ], 640);
+            handAt = p;
+        }
+        async function leave() {
+            if (!handAt) return;
+            const p = handAt;
+            handAt = null;
+            await glide([
+                { opacity: 1, transform: pose(p, 'rotate(-4deg)') },
+                { opacity: 0, transform: pose({ x: p.x + 190, y: p.y + 230 }, 'rotate(16deg)') }
+            ], 520, 'ease-in');
+        }
+        async function withHand(job) {
+            if (reduceMotion || handBusy) return;
+            handBusy = true;
+            try { await job(); } catch (e) { /* an animation was interrupted */ }
+            finally { await leave().catch(() => {}); handBusy = false; }
+        }
+        function tapButton(btn) { return withHand(() => tap(btn)); }
+        function scrolled(start) {
+            return new Promise(done => {
+                const t = setTimeout(done, 800);
+                addEventListener('scrollend', () => { clearTimeout(t); done(); }, { once: true });
+                start();
+            });
+        }
+        // Scroll the least needed to show both elements; false when they can't fit on one screen
+        async function frame(el1, el2) {
+            const r1 = el1.getBoundingClientRect(), r2 = el2.getBoundingClientRect();
+            const pad = 24;
+            const lo = Math.max(r1.bottom, r2.bottom) - innerHeight + pad;
+            const hi = Math.min(r1.top, r2.top) - pad;
+            if (lo > hi) return false;
+            const dy = lo > 0 ? lo : hi < 0 ? hi : 0;
+            if (Math.abs(dy) > 4) await scrolled(() => scrollBy({ top: dy, behavior: 'smooth' }));
+            return true;
+        }
+        let flashTimer = null;
+        // the flash must end, or its animation keeps replacing the found-state pulse
+        function flashProjector() {
+            const proj = $('projector');
+            proj.classList.remove('flash');
+            void proj.offsetWidth;
+            proj.classList.add('flash');
+            clearTimeout(flashTimer);
+            flashTimer = setTimeout(() => proj.classList.remove('flash'), 800);
+        }
+        function dragTicket(btn, target, label) {
+            return withHand(async () => {
+                const fits = await frame(btn, target);
+                await tap(btn);
+                if (!fits) {
+                    await leave();
+                    const r = target.getBoundingClientRect();
+                    if (r.top < 0 || r.bottom > innerHeight) {
+                        await scrolled(() => target.scrollIntoView({ behavior: 'smooth', block: 'center' }));
+                    }
+                    const b = center(target);
+                    burst(b.x, b.y, 24);
+                    flashProjector();
+                    return;
+                }
+                const a = center(btn), b = center(target);
+                const ticket = document.createElement('div');
+                ticket.className = 'fly-ticket';
+                ticket.textContent = `🎟 ${label}`;
+                document.body.appendChild(ticket);
+                const w = ticket.offsetWidth, h = ticket.offsetHeight;
+                const mid = { x: (a.x + b.x) / 2, y: Math.min(a.y, b.y) - 110 };
+                const tk = (p, r, s) => ({ transform: `translate(${p.x - w / 2}px, ${p.y - h / 2 + 20}px) rotate(${r}deg) scale(${s})` });
+                const opts = { duration: 1000, easing: 'cubic-bezier(.45,0,.2,1)', fill: 'forwards' };
+                const flight = ticket.animate([
+                    { ...tk(a, -8, .5), opacity: 0 },
+                    { ...tk(a, -8, 1), opacity: 1, offset: .14 },
+                    { ...tk(mid, 7, 1.06), opacity: 1, offset: .58 },
+                    { ...tk(b, 0, .3), opacity: .15 }
+                ], opts);
+                hand.getAnimations().forEach(x => x.cancel());
+                const carry = hand.animate([
+                    { opacity: 1, transform: pose(a, 'rotate(-4deg)') },
+                    { opacity: 1, transform: pose(a, 'rotate(-12deg) scale(.92)'), offset: .14 },
+                    { opacity: 1, transform: pose(mid, 'rotate(-18deg)'), offset: .58 },
+                    { opacity: 1, transform: pose(b, 'rotate(-4deg)') }
+                ], opts);
+                await Promise.all([flight.finished, carry.finished]);
+                ticket.remove();
+                handAt = b;
+                burst(b.x, b.y, 24);
+                flashProjector();
+            });
+        }
 
-        socket.on('log', (data) => {
-            addLog(data.message, data.level);
-        });
+        // ---------- socket ----------
+        addLog('System ready. Pick a movie and click Start monitoring.', 'info');
+        const socket = window.io ? window.io() : null;
 
-        socket.on('shows_update', (data) => {
-            displayShows(data.all_shows, data.matching_shows);
-        });
+        function paintLost() {
+            $('statusDot').className = 'status-dot status-error';
+            $('statusText').textContent = lostText;
+            setProjector('lost', 'OFFLINE');
+            stopCountdown();
+        }
+        function showConnectionLost() {
+            if (connectionLost) return;
+            connectionLost = true;
+            lostText = '❌ Lost connection to the app. If its terminal was closed, monitoring has stopped: start it again (./run.sh).';
+            paintLost();
+            addLog('❌ Lost connection to the app: no checks or calls happen until it is running again.', 'error');
+        }
 
-        socket.on('notification', (data) => {
-            console.log('Notification received:', data);
-            addLog('🎉 Ticket found! Showing payment notification...', 'info');
-            showNotification(data);
-        });
+        if (socket) {
+            socket.on('connect', () => {
+                const again = connectionLost;
+                addLog(again ? 'Reconnected to the app' : 'Connected to server', 'info');
+                connectionLost = false;
+                // the app may have restarted, so ask for its state instead of reusing the last one
+                if (again) loadStatus();
+            });
+            socket.on('disconnect', showConnectionLost);
+            socket.on('connect_error', showConnectionLost);
+            socket.on('status_update', updateStatus);
+            socket.on('log', (data) => addLog(data.message, data.level));
+            socket.on('shows_update', (data) => displayShows(data.all_shows, data.matching_shows));
+            socket.on('notification', (data) => {
+                addLog('🎉 Ticket found!', 'info');
+                showNotification(data);
+            });
+            socket.on('call_result', (data) => {
+                const lines = document.querySelectorAll('.notice:not(.out) .call-line');
+                if (lines.length) lines[lines.length - 1].textContent = callText(data);
+            });
+            socket.on('monitoring_complete', (data) => {
+                addLog(`✅ ${data.message}`, 'info');
+                toast(data.message, 'ok');
+                state.monitoring = false;
+                updateButtons();
+                renderAll();
+            });
+            socket.on('error', (data) => addLog(`❌ ${data.message}`, 'error'));
+        } else {
+            addLog('❌ The live-update script (socket.io) did not load, so this screen cannot follow the app. Check the internet connection and reload.', 'error');
+            connectionLost = true;
+            lostText = '❌ Live updates are off: the socket.io script did not load. Reload the page once the internet works.';
+            paintLost();
+        }
 
-        socket.on('monitoring_complete', (data) => {
-            addLog(`✅ ${data.message}`, 'info');
-            isMonitoring = false;
-            updateButtons();
-        });
+        // ---------- config ----------
+        function loadConfig() {
+            return fetch('/api/config')
+                .then(response => response.json())
+                .then(cfg => {
+                    state.cfg = cfg;
+                    const box = $('callStatus');
+                    $('theatreName').textContent = cfg.theatre_name || 'BookMyShow';
+                    $('dateHint').textContent = `Leave empty to watch today and the next ${cfg.days_ahead - 1} days`;
+                    if (cfg.twilio_keys_set && cfg.call_to) {
+                        box.className = 'call-status ok';
+                        box.textContent = `📞 Phone call ready: will call ${cfg.call_to} (or the number above) when tickets open, up to ${cfg.max_calls} times. Checks every ${cfg.poll_seconds} s.`;
+                    } else if (cfg.twilio_keys_set) {
+                        box.className = 'call-status warn';
+                        box.textContent = '📞 Twilio is set up. Enter your mobile number above, or set TWILIO_TO_PHONE in .env.';
+                    } else {
+                        box.className = 'call-status warn';
+                        box.textContent = '⚠️ Phone call not set up: add TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN, TWILIO_FROM_PHONE (and TWILIO_TO_PHONE) to .env and restart. Until then, alerts only show here.';
+                    }
+                    setDateLimits();
+                })
+                .catch(() => {});
+        }
+        function setDateLimits() {
+            const today = todayIso();
+            $('date').min = today;
+            $('date').max = plusDays(today, 13);
+        }
 
-        socket.on('error', (data) => {
-            addLog(`❌ ${data.message}`, 'error');
-        });
+        // ---------- price band ----------
+        function priceBand() {
+            const read = (id, fallback) => {
+                const raw = $(id).value.trim();
+                return raw === '' ? fallback : Number(raw);
+            };
+            const min = read('minPrice', (state.cfg && state.cfg.min_price) || 50);
+            const max = read('maxPrice', (state.cfg && state.cfg.max_price) || 70);
+            if (!Number.isFinite(min) || !Number.isFinite(max) || min < 0 || max < min) return null;
+            return { min, max };
+        }
 
-        function startMonitoring() {
-            const movieName = document.getElementById('movieName').value;
-            const date = document.getElementById('date').value;
-            const minPrice = document.getElementById('minPrice').value;
-            const maxPrice = document.getElementById('maxPrice').value;
-            const ticketCount = document.getElementById('ticketCount').value;
-            const email = document.getElementById('email').value;
-            const mobile = document.getElementById('mobile').value;
-            const upiId = document.getElementById('upiId').value;
+        // ---------- theatre page: movies and show times for one day ----------
+        const dayKey = (iso, band) => `${iso}|${band.min}|${band.max}`;
+        function currentDay() {
+            const band = priceBand();
+            if (!band) return { error: 'Fix the price band: min must be 0 or more and not above max.', band: null };
+            return { ...(state.days.get(dayKey(state.viewDay, band)) || { loading: true }), band };
+        }
+        async function loadDay(iso, force = false) {
+            const band = priceBand();
+            if (!band) { renderAll(); return; }
+            const key = dayKey(iso, band);
+            const known = state.days.get(key);
+            if (known && !force && (known.data || known.loading)) { renderAll(); return; }
+            state.days.set(key, { loading: true, data: known && known.data });
+            renderAll();
+            const spin = $('refreshTimings');
+            spin.classList.add('spin');
+            try {
+                const res = await fetch(`/api/theatre?date=${iso}&min_price=${band.min}&max_price=${band.max}`);
+                const data = await res.json().catch(() => ({ success: false, error: `HTTP ${res.status}` }));
+                if (!data.success) throw new Error(data.error || `HTTP ${res.status}`);
+                state.days.set(key, { data });
+            } catch (err) {
+                // keep the last good read on screen; the header says the refresh failed
+                state.days.set(key, { error: err.message || 'Could not read the theatre page.', data: known && known.data });
+            } finally {
+                spin.classList.remove('spin');
+            }
+            renderAll();
+        }
 
-            if (!movieName || !date || !email || !mobile || !upiId) {
-                alert('Please fill in all required fields (Movie Name, Date, Email, Mobile, UPI ID)');
+        // Same rule as the app: part of the title, or the title plus language/format words
+        function matchShows(query, movies) {
+            const wanted = norm(query);
+            if (!wanted) return [];
+            const found = [];
+            for (const movie of movies) {
+                const title = norm(movie.name);
+                if (!title) continue;
+                if (title.includes(wanted)) { found.push({ movie, shows: movie.shows }); continue; }
+                if (wanted.includes(title)) {
+                    const shows = movie.shows.filter(s =>
+                        [s.event_name, `${movie.name} ${s.language}`].some(n => norm(n).includes(wanted)));
+                    if (shows.length) found.push({ movie, shows });
+                }
+            }
+            return found;
+        }
+        const openCount = (shows) => shows.filter(s => s.matching && !s.closed).length;
+
+        function renderAll() {
+            renderDayStrip();
+            renderWatchNote();
+            renderTimings();
+            if (combo.open) renderComboList();
+        }
+
+        const stripDays = () => Array.from({ length: daysAhead() }, (_, i) => plusDays(todayIso(), i));
+        // Rebuilt only when the days change, so a focused day keeps its focus
+        function renderDayStrip() {
+            const strip = $('dayStrip');
+            const days = stripDays();
+            if (strip.dataset.days !== days.join()) {
+                strip.dataset.days = days.join();
+                strip.innerHTML = days.map((iso, i) => {
+                    const d = dateOf(iso);
+                    return `<button type="button" class="day" role="tab" data-day="${iso}" aria-label="${dayName(iso)}">
+                        <span class="dow">${i === 0 ? 'Today' : DOW.format(d)}</span><span class="num">${d.getDate()}</span>
+                        <span class="mon">${MON.format(d)}</span><span class="dot"></span></button>`;
+                }).join('');
+            }
+            const watched = watchedDays();
+            for (const btn of strip.children) {
+                btn.classList.toggle('watching', watched.has(btn.dataset.day));
+                btn.setAttribute('aria-selected', String(btn.dataset.day === state.viewDay));
+            }
+        }
+        function watchedDays() {
+            const iso = state.monitoring ? state.monitorDate : $('date').value;
+            return new Set(iso ? [iso] : stripDays());
+        }
+        function renderWatchNote() {
+            const picked = $('date').value;
+            const note = $('watchNote');
+            if (state.monitoring) {
+                note.innerHTML = state.monitorDate
+                    ? `Watching <b>${escapeHtml(dayName(state.monitorDate))}</b> only. Green dots mark the watched days.`
+                    : `Watching <b>today and the next ${daysAhead() - 1} days</b>. Green dots mark the watched days.`;
+            } else if (picked) {
+                note.innerHTML = `Start monitoring will watch <b>${escapeHtml(dayName(picked))}</b> only. Clear the Date field to watch ${daysAhead()} days.`;
+            } else {
+                note.innerHTML = `Start monitoring will watch <b>today and the next ${daysAhead() - 1} days</b>. Tap a day to see its show times.`;
+            }
+        }
+
+        function slotHtml(show, n, url, band) {
+            const kind = show.closed ? 'is-closed' : show.matching ? 'is-band' : show.available ? 'is-open' : 'is-sold';
+            const badge = show.closed ? 'Booking closed'
+                : show.matching ? `₹${money(band.min)}–${money(band.max)} open`
+                : show.available ? `From ₹${money(Math.round(show.price))}` : 'Sold out';
+            const meta = [show.screen, show.language].filter(Boolean).join(' · ');
+            return `<a class="slot ${kind}" style="--n:${n}" href="${escapeHtml(url)}" target="_blank" rel="noopener"
+                title="${escapeHtml(show.seats || '')}">
+                <span class="slot-time">${escapeHtml(show.time)}</span>
+                <span class="slot-meta">${escapeHtml(meta) || '&nbsp;'}</span>
+                <span class="slot-badge">${badge}</span></a>`;
+        }
+        function boardHtml(movies, title) {
+            const rows = movies.map((m, i) => {
+                const open = openCount(m.shows);
+                return `<button type="button" class="board-row" style="--n:${i}" data-pick="${escapeHtml(m.name)}">
+                    <span class="name">${escapeHtml(m.name)}</span>
+                    <span class="count">${m.shows.length} show${m.shows.length === 1 ? '' : 's'}${open ? `<br><b>${open} in band</b>` : ''}</span>
+                    <span class="langs">${escapeHtml(m.languages.join(' · ')) || '&nbsp;'}</span></button>`;
+            }).join('');
+            return `<div class="board"><div class="board-title">${title}</div>${rows}</div>`;
+        }
+        function renderTimings() {
+            const el = $('timings');
+            const day = currentDay();
+            const readAt = $('readAt');
+            readAt.textContent = day.data
+                ? `Read ${day.data.read_at}${day.error ? ' · refresh failed' : day.data.stale ? ' · may be out of date' : ''}` : '';
+            readAt.title = day.data && day.error ? day.error : '';
+            if (day.error && !day.data) {
+                el.innerHTML = `<div class="note error">⚠️ ${escapeHtml(day.error)}
+                    ${day.band ? '<button type="button" class="icon-btn" data-retry="1">Try again</button>' : ''}</div>`;
                 return;
             }
+            if (!day.data) {
+                el.innerHTML = '<div class="skeleton"></div><div class="skeleton"></div><div class="skeleton" style="width:70%"></div>';
+                return;
+            }
+            const data = day.data;
+            const when = dayName(data.date);
+            const query = combo.input.value.trim();
+            if (!data.movies.length) {
+                el.innerHTML = `<div class="note">🎞️ No shows are listed for ${escapeHtml(when)} yet. BookMyShow opens a day's bookings a few days ahead.
+                    You can still start monitoring: the app calls you when seats in your band open.</div>`;
+                return;
+            }
+            if (!query) {
+                el.innerHTML = boardHtml(data.movies, `Now showing · ${escapeHtml(when)} · tap one to pick it`);
+                return;
+            }
+            const matches = matchShows(query, data.movies);
+            if (!matches.length) {
+                el.innerHTML = `<div class="note">🔎 “${escapeHtml(query)}” isn't on the theatre page for ${escapeHtml(when)}.
+                    Booking may not be open yet: start monitoring and the app keeps checking.</div>`
+                    + boardHtml(data.movies, `Showing ${escapeHtml(when)} instead`);
+                return;
+            }
+            let n = 0;
+            el.innerHTML = matches.map(({ movie, shows }) => {
+                const open = openCount(shows);
+                const groups = new Map();
+                shows.forEach(s => {
+                    const lang = s.language || 'Other';
+                    if (!groups.has(lang)) groups.set(lang, []);
+                    groups.get(lang).push(s);
+                });
+                const body = [...groups].map(([lang, list]) =>
+                    `<div class="lang-head">${escapeHtml(lang)} · ${list.length}</div>
+                     <div class="slots">${list.map(s => slotHtml(s, n++, data.booking_url, day.band)).join('')}</div>`).join('');
+                return `<div><div class="movie-head"><h3>${escapeHtml(movie.name)}</h3>
+                    <span class="sum">${shows.length} show${shows.length === 1 ? '' : 's'} ${escapeHtml(when)}${open ? ` · <b>${open} with ₹${money(day.band.min)}–${money(day.band.max)} seats</b>` : ''}</span></div>${body}</div>`;
+            }).join('');
+        }
 
-            const data = {
-                movie_name: movieName,
-                date: date,
-                min_price: parseFloat(minPrice),
-                max_price: parseFloat(maxPrice),
-                ticket_count: parseInt(ticketCount),
-                email: email,
-                mobile: mobile,
-                upi_id: upiId
-            };
+        // ---------- movie combobox: type a name or pick from the theatre page ----------
+        const combo = {
+            box: $('movieCombo'), input: $('movieName'), list: $('movieList'), toggle: $('movieToggle'),
+            open: false, active: -1, values: []
+        };
+        function openCombo() {
+            if (combo.open) return;
+            combo.open = true;
+            combo.box.classList.add('open');
+            combo.input.setAttribute('aria-expanded', 'true');
+            combo.list.hidden = false;
+            combo.active = -1;
+            renderComboList();
+        }
+        function closeCombo() {
+            if (!combo.open) return;
+            combo.open = false;
+            combo.box.classList.remove('open');
+            combo.input.setAttribute('aria-expanded', 'false');
+            combo.input.removeAttribute('aria-activedescendant');
+            combo.list.hidden = true;
+        }
+        function renderComboList() {
+            const day = currentDay();
+            const when = state.viewDay ? dayName(state.viewDay) : 'today';
+            combo.values = [];
+            combo.active = -1;
+            combo.input.removeAttribute('aria-activedescendant');
+            if (day.error && !day.data) {
+                combo.list.innerHTML = `<li class="combo-status">Couldn't read the movie list (${escapeHtml(day.error)}). You can still type the name.</li>`;
+                return;
+            }
+            if (!day.data) {
+                combo.list.innerHTML = '<li class="combo-status">🎞️ Reading the theatre page…</li>';
+                return;
+            }
+            const typed = norm(combo.input.value);
+            const movies = day.data.movies.filter(m => !typed || norm(m.name).includes(typed) || typed.includes(norm(m.name)));
+            if (!movies.length) {
+                combo.list.innerHTML = `<li class="combo-status">${day.data.movies.length
+                    ? `No movie showing ${escapeHtml(/^to/.test(when) ? when : `on ${when}`)} matches. Keep typing: the app can watch a movie before its booking opens.`
+                    : `No shows listed for ${escapeHtml(when)} yet. Type the movie name to watch for it.`}</li>`;
+                return;
+            }
+            combo.values = movies.map(m => m.name);
+            combo.list.innerHTML = movies.map((m, i) => {
+                const open = openCount(m.shows);
+                const langs = m.languages.map(l => `<span class="lang-chip" data-lang="${escapeHtml(l)}" title="Watch only the ${escapeHtml(l)} version">${escapeHtml(l)}</span>`).join('');
+                return `<li class="combo-option" role="option" id="movie-opt-${i}" data-index="${i}"
+                    style="--n:${i}" aria-selected="false">
+                    <span class="name">${escapeHtml(m.name)}</span>
+                    <span class="count">${m.shows.length} show${m.shows.length === 1 ? '' : 's'} ${escapeHtml(when)}${open ? `<br><b>${open} in band</b>` : ''}</span>
+                    <span class="langs">${langs}</span></li>`;
+            }).join('');
+        }
+        function moveActive(step) {
+            const n = combo.values.length;
+            if (!n) return;
+            combo.active = combo.active < 0 ? (step > 0 ? 0 : n - 1) : (combo.active + step + n) % n;
+            combo.list.querySelectorAll('.combo-option').forEach((li, i) => {
+                const on = i === combo.active;
+                li.classList.toggle('active', on);
+                li.setAttribute('aria-selected', String(on));
+                if (on) li.scrollIntoView({ block: 'nearest' });
+            });
+            combo.input.setAttribute('aria-activedescendant', `movie-opt-${combo.active}`);
+        }
+        function pickMovie(value, fromEl) {
+            const a = fromEl && !reduceMotion ? center(fromEl) : null;   // before the list closes
+            combo.input.value = value;
+            closeCombo();
+            combo.input.focus();
+            renderTimings();
+            if (a) {
+                const b = center(combo.input);
+                const chip = document.createElement('div');
+                chip.className = 'fly-ticket';
+                chip.textContent = `🎬 ${value}`;
+                document.body.appendChild(chip);
+                const w = chip.offsetWidth, h = chip.offsetHeight;
+                chip.animate([
+                    { transform: `translate(${a.x - w / 2}px, ${a.y - h / 2}px) scale(.9)`, opacity: .9 },
+                    { transform: `translate(${b.x - w / 2}px, ${b.y - h / 2}px) scale(.6)`, opacity: 0 }
+                ], { duration: 520, easing: 'cubic-bezier(.5,0,.2,1)' }).finished.then(() => chip.remove(), () => chip.remove());
+            }
+        }
+        combo.input.addEventListener('input', () => {
+            openCombo();
+            combo.active = -1;
+            renderComboList();
+            clearTimeout(combo.timer);
+            combo.timer = setTimeout(renderTimings, 140);
+        });
+        combo.input.addEventListener('focus', () => { if (!combo.input.value) openCombo(); });
+        combo.input.addEventListener('keydown', (e) => {
+            if (e.key === 'ArrowDown') { e.preventDefault(); openCombo(); moveActive(1); }
+            else if (e.key === 'ArrowUp') { e.preventDefault(); openCombo(); moveActive(-1); }
+            else if (e.key === 'Enter' && combo.open && combo.values[combo.active] !== undefined) {
+                e.preventDefault();
+                pickMovie(combo.values[combo.active], combo.list.querySelector(`#movie-opt-${combo.active}`));
+            }
+            else if (e.key === 'Escape' && combo.open) { e.preventDefault(); closeCombo(); }
+            else if (e.key === 'Tab') closeCombo();
+        });
+        combo.toggle.addEventListener('click', () => {
+            if (combo.open) closeCombo();
+            else { openCombo(); combo.input.focus(); }
+        });
+        // mousedown keeps the focus in the input while picking
+        combo.list.addEventListener('mousedown', (e) => {
+            const li = e.target.closest('.combo-option');
+            if (!li) return;
+            e.preventDefault();
+            const name = combo.values[Number(li.dataset.index)];
+            const chip = e.target.closest('.lang-chip');
+            pickMovie(chip ? `${name} (${chip.dataset.lang})` : name, chip || li);
+        });
+        document.addEventListener('mousedown', (e) => {
+            if (combo.open && !combo.box.contains(e.target)) closeCombo();
+        });
 
+        $('timings').addEventListener('click', (e) => {
+            const row = e.target.closest('[data-pick]');
+            if (row) { pickMovie(row.dataset.pick, row); return; }
+            if (e.target.closest('[data-retry]')) loadDay(state.viewDay, true);
+        });
+        $('dayStrip').addEventListener('click', (e) => {
+            const btn = e.target.closest('[data-day]');
+            if (!btn || btn.dataset.day === state.viewDay) return;
+            state.viewDay = btn.dataset.day;
+            loadDay(state.viewDay);
+        });
+        $('refreshTimings').addEventListener('click', () => loadDay(state.viewDay, true));
+        $('date').addEventListener('change', () => {
+            state.viewDay = $('date').value || todayIso();
+            loadDay(state.viewDay);
+        });
+        let bandTimer = null;
+        ['minPrice', 'maxPrice'].forEach(id => $(id).addEventListener('input', () => {
+            clearTimeout(bandTimer);
+            bandTimer = setTimeout(() => loadDay(state.viewDay), 450);
+        }));
+
+        // ---------- buttons ----------
+        function startMonitoring() {
+            const movieName = combo.input.value.trim();
+            const date = $('date').value;
+            const mobile = $('mobile').value.trim();
+            const btn = $('startBtn');
+            if (!movieName) {
+                shake(combo.box);
+                toast('Type a movie name or pick one from the list.', 'error');
+                combo.input.focus();
+                return;
+            }
+            if (!priceBand()) {
+                shake($('minPrice').closest('.band'));
+                toast('Fix the price band: min must be 0 or more and not above max.', 'error');
+                return;
+            }
+            closeCombo();
+            unlockAudio();
+            btn.disabled = true;
+            dragTicket(btn, $('projLens'), movieName);
             fetch('/api/start', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(data)
+                body: JSON.stringify({
+                    movie_name: movieName,
+                    date: date,
+                    min_price: parseFloat($('minPrice').value),
+                    max_price: parseFloat($('maxPrice').value),
+                    mobile: mobile
+                })
             })
             .then(response => response.json())
             .then(result => {
                 if (result.success) {
-                    isMonitoring = true;
-                    updateButtons();
+                    state.monitoring = true;
+                    state.monitorDate = date || null;
+                    $('showsGrid').innerHTML = emptyShows(`Reading BookMyShow for “${escapeHtml(movieName)}”…`);
+                    $('liveCount').hidden = true;
                     addLog('🚀 Monitoring started', 'info');
+                    toast(`Watching “${movieName}”. Keep this laptop awake.`, 'ok');
                 } else {
                     addLog(`❌ ${result.error}`, 'error');
+                    toast(result.error, 'error');
+                    shake(btn);
                 }
             })
             .catch(error => {
                 addLog(`❌ Error: ${error.message}`, 'error');
-            });
+                toast(`Error: ${error.message}`, 'error');
+            })
+            .finally(() => { updateButtons(); renderAll(); });
         }
 
         function stopMonitoring() {
+            tapButton($('stopBtn'));
             fetch('/api/stop', { method: 'POST' })
+                .then(response => response.json())
+                .then(() => {
+                    state.monitoring = false;
+                    updateButtons();
+                    renderAll();
+                    addLog('⏹️ Monitoring stopped', 'info');
+                })
+                .catch(error => addLog(`❌ Error: ${error.message}`, 'error'));
+        }
+
+        function testCall() {
+            const button = $('testCallBtn');
+            unlockAudio();
+            button.disabled = true;
+            button.classList.add('ringing');
+            tapButton(button);
+            fetch('/api/test-call', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ mobile: $('mobile').value.trim() })
+            })
             .then(response => response.json())
             .then(result => {
-                isMonitoring = false;
-                updateButtons();
-                addLog('⏹️ Monitoring stopped', 'info');
+                if (result.success) {
+                    addLog(`📞 Test call placed to ${result.to}. Your phone should ring now.`, 'info');
+                    toast(`📞 Calling ${result.to}…`, 'ok');
+                } else {
+                    addLog(`❌ Test call failed: ${result.error}`, 'error');
+                    toast('Test call failed: see Activity.', 'error');
+                    shake(button);
+                }
+            })
+            .catch(error => addLog(`❌ Error: ${error.message}`, 'error'))
+            .finally(() => {
+                button.disabled = false;
+                setTimeout(() => button.classList.remove('ringing'), 1200);
             });
         }
 
+        $('startBtn').addEventListener('click', startMonitoring);
+        $('stopBtn').addEventListener('click', stopMonitoring);
+        $('testCallBtn').addEventListener('click', testCall);
+        $('clearLogs').addEventListener('click', () => { $('logs').innerHTML = ''; });
+
         function updateButtons() {
-            document.getElementById('startBtn').disabled = isMonitoring;
-            document.getElementById('stopBtn').disabled = !isMonitoring;
+            $('startBtn').disabled = state.monitoring;
+            $('stopBtn').disabled = !state.monitoring;
+            const pill = $('watchPill');
+            pill.textContent = state.monitoring ? '● Watching' : 'Not watching';
+            pill.style.color = state.monitoring ? 'var(--green)' : '';
         }
 
+        // ---------- status and projector ----------
+        function setProjector(kind, screenText) {
+            $('projector').dataset.state = kind;
+            $('screenMini').textContent = screenText;
+        }
+        function stopCountdown() {
+            clearInterval(countdown);
+            countdown = null;
+            $('nextWrap').hidden = true;
+        }
+        function startCountdown(data) {
+            stopCountdown();
+            if (!data.active || /^Checking/.test(data.status || '')) return;
+            const m = /retrying in (\d+) (min|s)/.exec(data.problem || '');
+            const total = m ? Number(m[1]) * (m[2] === 'min' ? 60 : 1) : ((state.cfg && state.cfg.poll_seconds) || 60);
+            const until = Date.now() + total * 1000;
+            const ring = $('ringFg');
+            const length = 2 * Math.PI * 8;
+            ring.style.strokeDasharray = `${length}`;
+            const tick = () => {
+                const left = Math.max(0, Math.round((until - Date.now()) / 1000));
+                $('nextCheck').textContent = left ? `Next check in ~${left}s` : 'Checking soon…';
+                ring.style.strokeDashoffset = `${length * (1 - left / total)}`;
+                if (!left) { clearInterval(countdown); countdown = null; }
+            };
+            $('nextWrap').hidden = false;
+            tick();
+            countdown = setInterval(tick, 1000);
+        }
         function updateStatus(data) {
-            const statusDot = document.getElementById('statusDot');
-            const statusText = document.getElementById('statusText');
-            const lastCheck = document.getElementById('lastCheck');
-
+            state.lastStatus = data;
+            state.monitoring = Boolean(data.active);
+            state.monitorDate = data.date || null;
+            updateButtons();
+            const statusDot = $('statusDot');
+            const statusText = $('statusText');
             if (data.active) {
-                statusDot.className = 'status-dot status-active';
+                statusDot.className = data.problem ? 'status-dot status-warning' : 'status-dot status-active';
                 statusText.textContent = data.status || 'Monitoring...';
             } else {
                 statusDot.className = 'status-dot status-idle';
                 statusText.textContent = data.status || 'Idle';
             }
-
-            if (data.last_check) {
-                lastCheck.textContent = `Last check: ${data.last_check}`;
-            }
+            $('lastCheck').textContent = `Last check: ${data.last_check || 'Never'}`;
+            const status = data.status || '';
+            const check = /#(\d+)/.exec(status);
+            $('checkCount').hidden = !(data.active && check);
+            if (check) $('checkCount').textContent = `Check #${check[1]}`;
+            if (!data.active) setProjector('idle', /^Called you/.test(status) ? 'DONE' : 'IDLE');
+            else if (status.startsWith('🎯')) setProjector('found', `₹${money(data.min_price)} OPEN`);
+            else if (data.problem) setProjector('warn', /refusing/.test(data.problem) ? 'PAUSED' : 'RETRY');
+            else setProjector('active', /^Checking|^Starting/.test(status) ? 'CHECKING' : 'WATCHING');
+            if (data.active) startCountdown(data); else stopCountdown();
+            if (connectionLost) paintLost();
+            renderDayStrip();
+            renderWatchNote();
         }
 
         function addLog(message, level = 'info') {
-            const logsContainer = document.getElementById('logs');
-            const logEntry = document.createElement('div');
-            logEntry.className = `log-entry log-${level}`;
-            
-            const timestamp = new Date().toLocaleTimeString();
-            logEntry.textContent = `[${timestamp}] ${message}`;
-            
-            logsContainer.appendChild(logEntry);
-            logsContainer.scrollTop = logsContainer.scrollHeight;
+            const logs = $('logs');
+            const entry = document.createElement('div');
+            entry.className = `log-entry log-${level}`;
+            const time = document.createElement('time');
+            time.textContent = new Date().toLocaleTimeString();
+            const text = document.createElement('span');
+            text.textContent = message;
+            entry.append(time, text);
+            logs.appendChild(entry);
+            logs.scrollTop = logs.scrollHeight;
         }
 
+        // ---------- live watch ----------
+        function emptyShows(message) {
+            return `<div class="empty"><div class="clapper" aria-hidden="true"><div class="base"></div><div class="top"></div></div>
+                <p>${message}</p></div>`;
+        }
         function displayShows(allShows, matchingShows) {
-            const grid = document.getElementById('showsGrid');
-            grid.innerHTML = '';
-
+            const grid = $('showsGrid');
+            const count = $('liveCount');
             if (!allShows || allShows.length === 0) {
-                grid.innerHTML = `
-                    <div class="empty-state">
-                        <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 4v16M17 4v16M3 8h4m10 0h4M3 12h18M3 16h4m10 0h4M4 20h16a1 1 0 001-1V5a1 1 0 00-1-1H4a1 1 0 00-1 1v14a1 1 0 001 1z"></path>
-                        </svg>
-                        <p>No shows found for the selected criteria.</p>
-                    </div>
-                `;
+                grid.innerHTML = emptyShows('No shows found for the selected criteria.');
+                count.hidden = true;
                 return;
             }
-
-            const matchingIds = new Set(matchingShows.map(s => `${s.movie_name}-${s.showtime}`));
-
-            allShows.forEach(show => {
-                const isMatching = matchingIds.has(`${show.movie_name}-${show.showtime}`);
-                const minPrice = parseFloat(document.getElementById('minPrice').value);
-                const maxPrice = parseFloat(document.getElementById('maxPrice').value);
-                const isCheap = show.price >= minPrice && show.price <= maxPrice;
-
-                const card = document.createElement('div');
-                card.className = `show-card ${isMatching ? 'matching' : ''}`;
-                card.innerHTML = `
-                    <div class="show-header">
-                        ${show.movie_name}
-                        ${isMatching ? '🎯' : ''}
+            const open = (matchingShows || []).length;
+            count.hidden = false;
+            count.textContent = `${allShows.length} show${allShows.length === 1 ? '' : 's'} · ${open} in band`;
+            grid.innerHTML = allShows.map((show, i) => {
+                const isMatching = Boolean(show.matching);
+                const d = show.date ? dateOf(show.date) : null;
+                const language = show.language ? ` (${escapeHtml(show.language)})` : '';
+                return `<div class="show-card${isMatching ? ' matching' : ''}" style="--n:${i}">
+                    <div class="show-stub">
+                        <span class="dow">${d ? DOW.format(d) : ''}</span>
+                        <span class="num">${d ? d.getDate() : '?'}</span>
+                        <span class="mon">${d ? MON.format(d) : ''}</span>
                     </div>
-                    <div class="show-details">
-                        <div><strong>Date:</strong> <span>${show.date}</span></div>
-                        <div><strong>Time:</strong> <span>${show.showtime}</span></div>
-                        <div><strong>Screen:</strong> <span>${show.screen}</span></div>
-                        ${show.seat_categories ? `<div><strong>Seats:</strong> <span style="font-size: 12px; color: #555;">${show.seat_categories}</span></div>` : ''}
-                        <div><strong>Price:</strong> <span class="price-tag ${isCheap ? 'cheap' : ''}">₹${show.price.toFixed(2)}</span></div>
-                        <div><strong>Status:</strong> <span class="badge ${show.available ? 'badge-available' : 'badge-unavailable'}">${show.available ? 'Available' : 'Sold Out'}</span></div>
+                    <div class="show-main">
+                        <div class="show-title">${escapeHtml(show.movie_name)}${language}</div>
+                        <div class="show-row"><span>⏰ ${escapeHtml(show.showtime)}</span><span>🎬 ${escapeHtml(show.screen)}</span></div>
+                        <div class="show-row">
+                            <span class="price-tag${isMatching ? ' cheap' : ''}">₹${Number(show.price).toFixed(2)}</span>
+                            <span class="badge ${show.available ? 'badge-available' : 'badge-unavailable'}">${show.available ? 'Available' : 'Sold out'}</span>
+                        </div>
+                        ${show.seat_categories ? `<div class="show-seats">💺 ${escapeHtml(show.seat_categories)}</div>` : ''}
                     </div>
-                `;
-                grid.appendChild(card);
-            });
+                    ${isMatching ? '<span class="stamp">BAND OPEN</span>' : ''}
+                </div>`;
+            }).join('');
         }
 
+        function callText(call) {
+            return {
+                placing: `📞 Calling ${call.to} now…`,
+                placed: `📞 Calling ${call.to}: your phone should ring now`,
+                unconfirmed: `⚠️ Twilio did not confirm the call to ${call.to}: trying again on the next check`,
+                not_configured: '⚠️ Phone call not set up: only this screen alert was sent',
+                failed: '❌ Phone call failed: see Activity'
+            }[call.status] || '';
+        }
         function showNotification(data) {
-            const notification = document.createElement('div');
-            notification.className = 'notification-popup';
-            notification.innerHTML = `
-                <div class="notification-header">
-                    <span style="font-size: 30px;">🎉</span> Ticket Found!
-                </div>
-                <div style="margin-top: 10px; line-height: 1.8;">
-                    <strong style="font-size: 18px; color: #333;">${data.show.movie_name}</strong><br>
-                    <span style="color: #666;">📅 ${data.show.date} | ⏰ ${data.show.showtime}</span><br>
-                    <span style="color: #666;">🎬 ${data.show.screen}</span><br>
-                    ${data.show.seat_categories ? `<span style="color: #666; font-size: 13px;">💺 ${data.show.seat_categories}</span><br>` : ''}
-                    <span style="color: #4caf50; font-weight: bold; font-size: 16px;">💰 ₹${data.show.price.toFixed(2)} x ${data.ticket_count || 1} = ₹${data.amount ? data.amount.toFixed(2) : data.show.price.toFixed(2)}</span><br>
-                    <small style="color: #999;">📧 UPI: ${data.upi_id}</small>
-                </div>
-                <div style="margin-top: 15px;">
-                    ${data.upi_link ? `
-                    <a href="${data.upi_link}" class="upi-button" style="text-decoration: none; display: inline-block; width: 100%; text-align: center; margin-bottom: 10px;">
-                        💳 Pay ₹${data.amount ? data.amount.toFixed(2) : data.show.price.toFixed(2)} with UPI
-                    </a>
-                    ` : ''}
-                    <a href="${data.show.booking_url}" target="_blank" class="upi-button" style="text-decoration: none; background: linear-gradient(135deg, #f44336 0%, #e91e63 100%); display: inline-block; width: 100%; text-align: center;">
-                        🎫 Book Tickets on BMS
-                    </a>
-                    <div style="margin-top: 10px; padding: 10px; background: #f5f5f5; border-radius: 8px; font-size: 11px; word-break: break-all; color: #666;">
-                        <strong>UPI Link:</strong><br>
-                        <a href="${data.upi_link}" style="color: #667eea;">${data.upi_link}</a>
-                    </div>
-                </div>
-            `;
-            document.body.appendChild(notification);
+            const show = data.show;
+            const callLine = callText(data.call || {});
+            const more = data.count > 1 ? ` (+${data.count - 1} more show${data.count > 2 ? 's' : ''})` : '';
 
-            // Auto-remove after 15 seconds
-            setTimeout(() => {
-                notification.style.animation = 'slideOut 0.5s ease-in';
-                setTimeout(() => notification.remove(), 500);
-            }, 15000);
-
-            // Play notification sound
-            try {
-                const beep = new Audio('data:audio/wav;base64,UklGRnoGAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQoGAACBhYqFbF1fdJivrJBhNjVgodDbq2EcBj+a2/LDciUFLIHO8tiJNwgZaLvt559NEAxQp+PwtmMcBjiR1/LMeSwFJHfH8N2QQAoUXrTp66hVFApGn+DyvmwhBSuBzvLZiTYIGWi78OScTgwOUKXh8K9kHQU0ldf');
-                beep.play();
-            } catch (e) {}
+            const notice = document.createElement('div');
+            notice.className = 'notice';
+            notice.setAttribute('role', 'alert');
+            notice.innerHTML = `
+                <button type="button" class="close" aria-label="Close">✕</button>
+                <h3>🎉 Ticket found!</h3>
+                <div class="what">${escapeHtml(show.movie_name)}</div>
+                <div class="line">📅 ${escapeHtml(show.date)} · ⏰ ${escapeHtml(show.showtime)}${more}</div>
+                <div class="line">🎬 ${escapeHtml(show.screen)}</div>
+                ${show.seat_categories ? `<div class="line">💺 ${escapeHtml(show.seat_categories)}</div>` : ''}
+                <div class="price">₹${Number(show.price).toFixed(2)}</div>
+                ${callLine ? `<div class="line call-line">${escapeHtml(callLine)}</div>` : ''}
+                <a class="book" href="${escapeHtml(show.booking_url)}" target="_blank" rel="noopener">🎫 Book on BookMyShow</a>`;
+            document.body.appendChild(notice);
+            const dismiss = () => {
+                if (notice.classList.contains('out')) return;
+                notice.classList.add('out');
+                setTimeout(() => notice.remove(), 450);
+            };
+            notice.querySelector('.close').addEventListener('click', dismiss);
+            setTimeout(dismiss, 15000);
+            const r = notice.getBoundingClientRect();
+            burst(r.left + r.width / 2, r.top + 40, 48);
+            chime();
         }
 
-        // Load initial status
-        fetch('/api/status')
-            .then(response => response.json())
-            .then(data => {
-                updateStatus(data);
-                if (data.active) {
-                    isMonitoring = true;
-                    updateButtons();
-                }
+        // ---------- sound: browsers allow it only after a click on the page ----------
+        let audio = null;
+        function unlockAudio() {
+            try {
+                audio = audio || new (window.AudioContext || window.webkitAudioContext)();
+                if (audio.state === 'suspended') audio.resume().catch(() => {});
+            } catch (e) { audio = null; }
+        }
+        document.addEventListener('pointerdown', unlockAudio, { once: true });
+        function chime() {
+            unlockAudio();
+            if (!audio) return;
+            const t0 = audio.currentTime + 0.02;
+            [880, 1175, 1568, 1175, 1568].forEach((freq, i) => {
+                const t = t0 + i * 0.18;
+                const osc = audio.createOscillator(), gain = audio.createGain();
+                osc.type = 'triangle';
+                osc.frequency.value = freq;
+                gain.gain.setValueAtTime(0.0001, t);
+                gain.gain.exponentialRampToValueAtTime(0.3, t + 0.02);
+                gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.4);
+                osc.connect(gain).connect(audio.destination);
+                osc.start(t);
+                osc.stop(t + 0.42);
             });
+        }
+
+        // ---------- start up ----------
+        $('showsGrid').innerHTML = emptyShows('No shows yet. Start monitoring to see the live results here.');
+        // restore: after a page reload, show the running watch's movie, date and band
+        function loadStatus(restore = false) {
+            return fetch('/api/status')
+                .then(response => response.json())
+                .then(data => {
+                    updateStatus(data);
+                    if (restore && data.active) {
+                        combo.input.value = data.movie_name || '';
+                        if (data.min_price != null) $('minPrice').value = money(data.min_price);
+                        if (data.max_price != null) $('maxPrice').value = money(data.max_price);
+                        if (data.date && data.date >= todayIso()) {
+                            $('date').value = data.date;
+                            state.viewDay = data.date;
+                        }
+                    }
+                    renderAll();
+                })
+                .catch(() => {});
+        }
+        state.viewDay = todayIso();
+        renderAll();
+        Promise.all([loadConfig(), loadStatus(true)]).then(() => loadDay(state.viewDay));
+        // After midnight IST, move the strip, the date limits and a past view day to the new day
+        let shownToday = todayIso();
+        setInterval(() => {
+            const today = todayIso();
+            if (today === shownToday) return;
+            shownToday = today;
+            setDateLimits();
+            if (state.viewDay < today) state.viewDay = today;
+            loadDay(state.viewDay);
+        }, 30000);
+    })();
     </script>
 </body>
 </html>

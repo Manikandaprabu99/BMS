@@ -32,3 +32,18 @@ geckodriver.exe
 *.json
 *.db
 tickets_data/
+
+# BMS logged-in session (auth cookies - never commit)
+bms_session.json
+
+# Debug artifacts
+*.png
+logs/
+booking_error.png
+
+# Seat Radar app
+node_modules/
+web/vendor/
+!/package.json
+!/package-lock.json
+!/capacitor.config.json

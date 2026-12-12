@@ -1,89 +1,170 @@
-# BMS Monitor - Cinepolis BSR Mall Chennai 🎬
+# BMS Ticket Monitor - Cinepolis BSR Mall, Chennai 🎬
 
-24/7 automated monitoring for cheap movie tickets (₹54-₹70) at Cinepolis BSR Mall, Chennai.
+Two ways to catch ₹50-₹70 seats on BookMyShow:
 
-## What It Does
+- **Seat Radar, the Android app** (recommended): your phone checks the
+  cinema page itself and rings like an alarm clock, even when it's locked.
+  No laptop and no Twilio.
+- **The laptop version**: a Python app that phones you through Twilio. See
+  [Laptop version](#laptop-version-twilio-call).
 
-Monitors **ALL** movies at BSR Mall and alerts you when ₹54-₹70 tickets **become newly available**.
+Both only read the public theatre page over plain HTTP. There is no browser
+automation and no auto-booking: when it rings, open BookMyShow and book the
+seat yourself.
 
-## Current Status
+## Seat Radar (Android app)
 
-✅ **FIXED & WORKING!**
-- Shows 16 showtimes from 14 movies
-- Properly detects which tickets are TRULY available for booking
-- Only 1 cheap ticket found: "The Girlfriend" ₹59.43 🎯
-- Other movies showing at ₹183-₹250 (expensive, not in target range)
+### Install
 
-## Quick Start (24/7 Monitoring)
+On your Android phone, open this repo's **Releases** page, download the latest
+`seat-radar-vX.Y.Z.apk` and tap it. Android asks once to allow installs from
+your browser. A newer release installs over the old one and keeps your
+settings.
 
-**Option 1: Double-click to start**
-```
-Double-click: start_monitor.bat
-```
+### Use
 
-**Option 2: Command line**
-```powershell
-# Test once
-python playwright_bms_monitor.py
+1. Tap the cinema name to change the theatre: paste its BookMyShow cinema
+   link (`…/cinemas/<city>/<name>/buytickets/<CODE>/…`). The default is
+   Cinepolis BSR Mall, OMR.
+2. Pick a movie, or type the name before booking opens. Then pick a language
+   and a day.
+3. Drag the price band. The seat map lights the price tiers that will ring.
+4. Tap **Start the radar**. The first time, it asks for four things so the
+   alarm can't be missed: notifications, ringing over the lock screen,
+   unrestricted battery, and alarm volume.
 
-# Run 24/7 (check every 5 minutes)
-python playwright_bms_monitor.py --continuous 5
+The radar reads the page every minute (30 s to 5 min in settings) and shows
+each show as a blip on a 24-hour dial. When seats in your band open, it rings
+on the alarm volume for up to 10 minutes. **Book on BookMyShow** silences it
+and opens the cinema page. If BookMyShow refuses requests, the app says so and
+waits longer between looks.
 
-# More aggressive (check every 2 minutes)
-python playwright_bms_monitor.py --continuous 2
-```
+### Web demo
 
-## First-Time Setup
+https://manikandaprabu99.github.io/BMS/ runs the same screens with made-up
+movies. A browser can't read BookMyShow, so the demo only plays pretend.
 
-1. **Install Dependencies:**
-   ```powershell
-   pip install playwright pytz
-   playwright install chromium
-   ```
+### Publish with GitHub Actions
 
-2. **Configure Telegram (Optional but recommended):**
-   - Edit `.env` file with your bot token and chat ID
-   - You'll get mobile notifications when cheap tickets open!
+One-time setup in the repo's **Settings**:
 
-## Files
+1. **Pages**: set **Source** to **GitHub Actions**. Free Pages needs a public
+   repo.
+2. **Secrets and variables > Actions**: add the release signing key as
+   `ANDROID_KEYSTORE_BASE64` (the keystore file, base64-encoded),
+   `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` and `ANDROID_KEY_PASSWORD`.
+   To make a key:
 
-- `playwright_bms_monitor.py` - Main monitor script
-- `config.py` - Configuration (theatre, price range)
-- `notifications.py` - Telegram notifications
-- `.env` - Your Telegram credentials
-- `MONITORING_GUIDE.md` - Detailed usage guide
-
-## How It Works
-
-1. **First Run:** Establishes baseline (found "The Girlfriend" ₹59.43 available)
-2. **Continuous Monitoring:** Checks every 5 minutes for NEW cheap tickets
-3. **Smart Alerts:** Only notifies when ₹54-70 tickets BECOME available (not already available)
-4. **No Spam:** Caches seen tickets, won't re-alert
-
-## Understanding Output
-
-```
-🎯 The Girlfriend            | 07:05 PM     | ₹ 59.43 | AUDI 3     | ✅
-   120 Bahadur               | 06:55 PM     | ₹202.49 | AUDI 8     | ✅
-   Middle Class              | 07:20 PM     | ₹183.80 | AUDI 1     | ❌
+```bash
+keytool -genkeypair -keystore seat-radar-release.keystore -alias seat-radar \
+  -keyalg RSA -keysize 4096 -validity 10000 -dname "CN=Seat Radar"
+base64 -w0 seat-radar-release.keystore > seat-radar-release.keystore.b64
 ```
 
-- `🎯` = Cheap (₹54-70) **AND** available for booking
-- No indicator = Expensive (₹183-250) or not available
-- `✅` = Bookable now
-- `❌` = Sold out / Booking closed
+Keep the keystore and its password safe and use the same key for every
+release: Android won't install an update signed with a different key.
 
-## Latest Results (Nov 21, 2025)
+Then:
 
-- **16 shows** from **14 movies** detected
-- **Only 1 cheap ticket available:** "The Girlfriend" ₹59.43
-- Other movies: ₹183-250 (outside target range)
-- The cheap ₹54 tickets you saw before are NOT actually available - they're sold out
+- Every push to `main` that changes `web/` publishes the web demo
+  (workflow **Web demo**).
+- `git tag v1.0.0 && git push origin v1.0.0` runs the unit tests, builds a
+  signed APK and attaches it to a new release (workflow **Android app**).
+  **Run workflow** on that workflow builds a test APK without a release.
 
-## To Start 24/7 Monitoring
+### Build locally
+
+Needs Node 22, JDK 21 and the Android SDK.
+
+```bash
+npm ci
+npm run android:sync          # copies web/ into the Android project
+cd android && ./gradlew testDebugUnitTest assembleDebug
+```
+
+`npm run web:serve` serves the web demo at http://localhost:8080.
+
+## Laptop version (Twilio call)
+
+Pick a movie and click **Start monitoring**. The app watches BookMyShow about
+once a minute and **phones you** as soon as a ₹60 ticket (the ₹50-₹70 band)
+opens for that movie.
+
+### Setup
+
+```bash
+pip install -r requirements.txt
+```
+
+The phone call uses [Twilio](https://www.twilio.com):
+
+1. Sign up for the free trial. From the Console home page, copy the
+   **Account SID** (it starts with `AC`, not `SK`) and the **Auth Token**.
+2. A new trial can't buy a phone number. Open **Communications > Voice >
+   Overview > Try out Voice**: the trial number shown there is your
+   `TWILIO_FROM_PHONE`. It can only call the mobile you verified at sign-up.
+3. Under **Voice > Settings > Geo permissions**, allow calls to India.
+4. Add these to `.env`:
 
 ```
-Double-click: start_monitor.bat
+TWILIO_ACCOUNT_SID=ACxxxxxxxxxxxxxxxx
+TWILIO_AUTH_TOKEN=xxxxxxxxxxxxxxxx
+TWILIO_FROM_PHONE=+1xxxxxxxxxx    # the Try out Voice trial number
+TWILIO_TO_PHONE=+91xxxxxxxxxx     # your verified mobile (or type it on the screen)
 ```
 
-See `MONITORING_GUIDE.md` for more details.
+A trial account can't play the app's own message, so the call plays a Twilio
+sample message instead of the movie and show time. When your phone rings,
+check the screen for the details. After you upgrade the Twilio account,
+restart the app and the call reads out the ticket details.
+
+### Run
+
+```bash
+./run.sh          # or: python3 app.py
+```
+
+From Windows PowerShell, run `wsl ./run.sh` (PowerShell has no `python3`).
+If you use Windows Python instead (`py app.py`) on the office network, first
+set `$env:REQUESTS_CA_BUNDLE` to a PEM file that includes the company root
+certificate, or the call fails with `CERTIFICATE_VERIFY_FAILED`. Set it in the
+terminal, not in `.env`: WSL doesn't need it.
+
+Open http://127.0.0.1:5000, then:
+
+1. Click **Test call** once to check that your phone rings.
+2. In **Movie name**, open the list to see the movies on the theatre page for
+   the selected day, or type to filter it. Click a language chip to watch one
+   version only, for example `Ramayana (Tamil)`. If booking hasn't opened yet,
+   type the name as BookMyShow will show it. The date is optional: leave it
+   empty to watch today and the next 6 days.
+3. **Show timings** lists the movie's shows for the day you tap, with the
+   screen and the lowest open price. Shows with ₹50-₹70 seats open are
+   highlighted, and green dots mark the days being watched. Click a show to
+   open BookMyShow.
+4. Click **Start monitoring**. Keep the laptop awake while it runs.
+
+When ₹50-₹70 seats are open for a show, you get a call (and a pop-up on the
+screen). It calls again only for newly opened shows, at most 3 times, then
+stops. If Twilio cannot be reached, it tries the call again on the next check
+(up to 3 times per show).
+
+Show timings reuse the pages the monitor reads: each day's page is read at
+most once every 5 minutes, so browsing days adds few requests.
+
+### Optional settings (.env)
+
+| Setting | Default | Meaning |
+|---|---|---|
+| `CHECK_INTERVAL_SECONDS` | 60 | Seconds between checks (minimum 30) |
+| `DAYS_AHEAD` | 7 | Days to watch when no date is picked |
+| `MAX_CALLS` | 3 | Calls per run before it stops |
+| `CITY`, `THEATRE_SLUG`, `THEATRE_CODE`, `THEATRE_NAME` | Cinepolis BSR Mall | Theatre to watch |
+
+If BookMyShow starts refusing requests, the status line says so and the app
+waits longer between checks.
+
+The status dot under the projector is green while checks work and amber when
+the last check failed (the status line says why). It turns red if the screen
+loses its connection to the app: nothing is checked then, so run `./run.sh`
+again.

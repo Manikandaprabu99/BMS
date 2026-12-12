@@ -1,0 +1,81 @@
+name: Android app
+
+# Tag vX.Y.Z to publish a signed APK on Releases; Run workflow builds a test APK.
+# Secrets: ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS, ANDROID_KEY_PASSWORD.
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    env:
+      SEAT_RADAR_VERSION_CODE: ${{ github.run_number }}
+      SEAT_RADAR_VERSION_NAME: ${{ github.ref_type == 'tag' && github.ref_name || format('0.0.{0}', github.run_number) }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Copy the web app into the Android project
+        run: npm run android:sync
+
+      - name: Restore signing key
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            echo "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/seat-radar.keystore"
+            echo "SEAT_RADAR_KEYSTORE=$RUNNER_TEMP/seat-radar.keystore" >> "$GITHUB_ENV"
+          elif [ "$GITHUB_REF_TYPE" = "tag" ]; then
+            echo "::error::Releases must be signed with your key so updates install over the old app. Add the ANDROID_KEYSTORE_* secrets (README → Android app)."
+            exit 1
+          else
+            echo "::warning::No signing key, so this test APK uses a throwaway debug key. Uninstall it before installing a release."
+          fi
+
+      - name: Test and build
+        working-directory: android
+        env:
+          SEAT_RADAR_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          SEAT_RADAR_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          SEAT_RADAR_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          chmod +x gradlew
+          if [ -n "$SEAT_RADAR_KEYSTORE" ]; then
+            ./gradlew --no-daemon testDebugUnitTest assembleRelease
+            cp app/build/outputs/apk/release/app-release.apk "$GITHUB_WORKSPACE/seat-radar-$SEAT_RADAR_VERSION_NAME.apk"
+          else
+            ./gradlew --no-daemon testDebugUnitTest assembleDebug
+            cp app/build/outputs/apk/debug/app-debug.apk "$GITHUB_WORKSPACE/seat-radar-$SEAT_RADAR_VERSION_NAME.apk"
+          fi
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: seat-radar-apk
+          path: seat-radar-*.apk
+
+      - name: Publish release
+        if: github.ref_type == 'tag'
+        uses: softprops/action-gh-release@v2
+        with:
+          files: seat-radar-*.apk
+          body: |
+            Open this page on your Android phone, download **seat-radar-${{ github.ref_name }}.apk** and tap it to install. Android asks once to allow installs from your browser.
+
+            Already installed? This installs over it and keeps your cinema and settings.

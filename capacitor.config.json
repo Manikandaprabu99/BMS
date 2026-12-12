@@ -1,0 +1,16 @@
+{
+  "appId": "io.github.manikandaprabu99.seatradar",
+  "appName": "Seat Radar",
+  "webDir": "web",
+  "backgroundColor": "#0E1113",
+  "android": {
+    "allowMixedContent": false
+  },
+  "plugins": {
+    "SystemBars": {
+      "insetsHandling": "css",
+      "initialViewportFitValueHint": "cover",
+      "style": "DARK"
+    }
+  }
+}

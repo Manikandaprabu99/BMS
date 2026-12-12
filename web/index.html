@@ -1,0 +1,249 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#0E1113">
+<meta name="description" content="Seat Radar watches one cinema's BookMyShow page and rings like an alarm clock when seats in your price band open.">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>Seat Radar</title>
+<link rel="icon" href="icons/favicon.svg" type="image/svg+xml">
+<link rel="preload" href="fonts/space-grotesk-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/doto-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="css/app.css">
+<script src="vendor/capacitor.js" defer></script>
+<script type="module" src="js/app.js"></script>
+</head>
+<body>
+<div class="app" id="app">
+
+  <aside class="demo-banner" id="demo-banner" hidden>
+    <span><b>Web demo.</b> Browsers can't read BookMyShow, so this page plays pretend.</span>
+    <a id="get-app" href="https://github.com/Manikandaprabu99/BMS/releases/latest" target="_blank" rel="noopener">Get the Android app ↗</a>
+  </aside>
+
+  <!-- Pick: what the radar should find -->
+  <main class="screen pick" id="screen-pick">
+    <header class="top">
+      <div class="brand">
+        <span class="mini-radar" aria-hidden="true"></span>
+        <span class="brand-text">
+          <span class="label lime">Seat Radar</span>
+          <button class="theatre" id="theatre-name" type="button" aria-haspopup="dialog"></button>
+        </span>
+      </div>
+      <button class="icon-btn" id="open-settings" type="button" aria-label="Settings" aria-haspopup="dialog">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2.2"/><circle cx="8" cy="17" r="2.2"/></svg>
+      </button>
+    </header>
+
+    <h1 class="kinetic title" id="pick-title"></h1>
+
+    <section class="field" aria-label="Movie">
+      <div class="field-head">
+        <label class="label" for="movie">Movie</label>
+        <span class="label" id="movie-count" aria-live="polite"></span>
+      </div>
+      <div class="combo" id="combo">
+        <input id="movie" type="text" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="movie-list"
+          autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="done" maxlength="80" placeholder="Type or pick a movie">
+        <button class="combo-toggle" id="movie-toggle" type="button" tabindex="-1" aria-label="Show movies">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+        </button>
+        <ul class="listbox" id="movie-list" role="listbox" aria-label="Movies at this cinema" hidden></ul>
+      </div>
+      <p class="hint" id="movie-hint" hidden></p>
+      <div class="chips" id="langs" role="group" aria-label="Language" hidden></div>
+    </section>
+
+    <section class="field" aria-labelledby="day-label">
+      <span class="label" id="day-label">Day</span>
+      <div class="days" id="days" role="group" aria-labelledby="day-label"></div>
+    </section>
+
+    <section class="card wave-card" aria-labelledby="band-label">
+      <div class="field-head">
+        <span class="label" id="band-label">Price band</span>
+        <span class="band-readout" id="band-readout"></span>
+      </div>
+      <svg class="screen-arc" viewBox="0 0 320 26" aria-hidden="true"><path d="M28 17 Q160 1 292 17"/><text x="160" y="25">SCREEN</text></svg>
+      <div class="seatmap-wrap"><div class="seatmap" id="seatmap" role="img"></div></div>
+      <div class="legend" id="legend"></div>
+      <div class="range" id="range">
+        <div class="range-track"><div class="range-fill" id="range-fill"></div><div class="range-ticks" id="range-ticks"></div></div>
+        <input type="range" id="min" aria-label="Lowest price" min="0" max="500" step="5" value="50">
+        <input type="range" id="max" aria-label="Highest price" min="0" max="500" step="5" value="70">
+      </div>
+      <p class="hint" id="band-hint"></p>
+    </section>
+
+    <section class="field" aria-labelledby="shows-label">
+      <div class="field-head">
+        <span class="label" id="shows-label">Shows</span>
+        <span class="label" id="shows-read"></span>
+      </div>
+      <ul class="pills" id="pills" aria-labelledby="shows-label"></ul>
+      <p class="pill-key" aria-hidden="true"><span><i class="k-open"></i>Your band open</span><span><i class="k-avail"></i>Other prices</span><span><i class="k-full"></i>Sold out</span></p>
+      <div class="notice" id="pick-notice" role="status" hidden></div>
+    </section>
+
+    <div class="cta">
+      <button class="start" id="start" type="button">
+        <span class="start-ring" aria-hidden="true"></span>
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4.5"/><path class="sweep-line" d="M12 12l6.4-6.4"/></svg>
+        <span>Start the radar</span>
+      </button>
+      <p class="cta-note" id="cta-note"></p>
+    </div>
+  </main>
+
+  <!-- Watch: the radar at work -->
+  <main class="screen watch" id="screen-watch" hidden>
+    <header class="top">
+      <div class="brand">
+        <span class="brand-text">
+          <span class="label lime">Seat Radar</span>
+          <span class="theatre static" id="watch-theatre"></span>
+        </span>
+      </div>
+      <span class="live" id="live"><i aria-hidden="true"></i><span id="live-text">Live</span></span>
+    </header>
+
+    <div class="radar-wrap">
+      <div class="radar" id="radar" role="img" aria-label="Radar">
+        <div class="radar-grid" aria-hidden="true"><i class="ring r1"></i><i class="ring r2"></i><i class="cross h"></i><i class="cross v"></i></div>
+        <div class="sweep" id="sweep" aria-hidden="true"></div>
+        <div class="ping" id="ping" aria-hidden="true"></div>
+        <span class="hour h00" aria-hidden="true">00</span><span class="hour h06" aria-hidden="true">06</span>
+        <span class="hour h12" aria-hidden="true">12</span><span class="hour h18" aria-hidden="true">18</span>
+        <div class="blips" id="blips" aria-hidden="true"></div>
+        <div class="radar-center">
+          <span class="count" id="count" aria-hidden="true"></span>
+          <span class="label" id="count-label">Next look</span>
+        </div>
+      </div>
+    </div>
+
+    <section class="watch-status" aria-live="polite">
+      <h1 class="kinetic headline" id="headline"></h1>
+      <p class="meta" id="watch-meta"></p>
+      <div class="progress" aria-hidden="true"><div class="bar"><i id="bar"></i></div><span class="label" id="looks">Look 0</span></div>
+      <div class="notice" id="watch-notice" hidden></div>
+    </section>
+
+    <section class="shows" aria-labelledby="dial-label">
+      <div class="field-head">
+        <span class="label" id="dial-label">On the dial</span>
+        <span class="label" id="read-at"></span>
+      </div>
+      <ul class="rows" id="rows"></ul>
+      <p class="empty" id="rows-empty" hidden></p>
+    </section>
+
+    <details class="log" id="log">
+      <summary><span class="label">Activity</span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></summary>
+      <ol id="log-list"></ol>
+    </details>
+
+    <div class="actions two">
+      <button class="btn ghost" id="stop" type="button">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>
+        <span id="stop-text">Stop</span>
+      </button>
+      <button class="btn soft" id="test" type="button">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 16V11a6 6 0 0112 0v5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 004 0"/></svg>
+        Test alarm
+      </button>
+    </div>
+  </main>
+
+  <!-- Found: the alarm -->
+  <main class="screen found" id="screen-found" hidden aria-labelledby="found-title" aria-describedby="found-what">
+    <div class="flood" aria-hidden="true"></div>
+    <div class="ripples" aria-hidden="true"><i></i><i></i><i></i></div>
+    <div class="found-inner">
+      <header class="found-top">
+        <span class="label ink">Seat Radar</span>
+        <span class="alarm-tag">
+          <svg class="bell" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 16V11a6 6 0 0112 0v5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 004 0"/></svg>
+          <span id="alarm-tag-text">Alarm</span>
+        </span>
+      </header>
+      <h1 class="buzz" id="found-title" role="alert"><span>Seats.</span> <span>Now.</span></h1>
+      <div class="lock">
+        <i class="corner tl" aria-hidden="true"></i><i class="corner tr" aria-hidden="true"></i>
+        <i class="corner bl" aria-hidden="true"></i><i class="corner br" aria-hidden="true"></i>
+        <span class="found-time" id="found-time"></span>
+        <span class="found-what" id="found-what"></span>
+        <span class="found-tier" id="found-tier"></span>
+        <div class="pop-wrap"><div class="seatmap pop" id="pop" aria-hidden="true"></div></div>
+      </div>
+      <p class="found-meta" id="found-meta"></p>
+      <div class="found-actions">
+        <button class="btn ink" id="book" type="button">
+          Book on BookMyShow
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17L17 7"/><path d="M8 7h9v9"/></svg>
+        </button>
+        <button class="btn ink-outline" id="keep" type="button">Keep watching</button>
+        <button class="btn ink-link" id="stop-found" type="button">Stop watching</button>
+      </div>
+    </div>
+  </main>
+
+  <dialog class="sheet" id="settings" aria-labelledby="settings-title">
+    <div class="sheet-body">
+      <div class="grabber" aria-hidden="true"></div>
+      <div class="sheet-head">
+        <h2 id="settings-title">Settings</h2>
+        <button class="icon-btn" type="button" data-close aria-label="Close settings">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+        </button>
+      </div>
+      <section class="field">
+        <label class="label" for="theatre-link">Cinema · BookMyShow link</label>
+        <input class="text" id="theatre-link" type="url" inputmode="url" autocomplete="off" spellcheck="false" placeholder="https://in.bookmyshow.com/cinemas/…/buytickets/…">
+        <p class="hint" id="theatre-parsed">Open the cinema on BookMyShow, copy the link from the address bar and paste it here.</p>
+        <label class="label" for="theatre-input-name">Name on the radar</label>
+        <input class="text" id="theatre-input-name" type="text" autocomplete="off" maxlength="80">
+      </section>
+      <section class="field">
+        <span class="label" id="interval-label">Look every</span>
+        <div class="seg" id="interval" role="group" aria-labelledby="interval-label">
+          <button type="button" data-s="30">30 s</button>
+          <button type="button" data-s="60">1 min</button>
+          <button type="button" data-s="120">2 min</button>
+          <button type="button" data-s="300">5 min</button>
+        </div>
+        <p class="hint">Longer gaps are gentler on BookMyShow and on your battery.</p>
+      </section>
+      <section class="field native-only">
+        <span class="label">Ringing</span>
+        <ul class="checklist" id="settings-checks"></ul>
+      </section>
+      <button class="btn soft" id="settings-test" type="button">Test the alarm sound</button>
+      <p class="hint about" id="about"></p>
+      <div class="sheet-actions">
+        <button class="btn ghost" type="button" data-close>Cancel</button>
+        <button class="btn lime" id="settings-save" type="button">Save</button>
+      </div>
+    </div>
+  </dialog>
+
+  <dialog class="sheet" id="perms" aria-labelledby="perms-title">
+    <div class="sheet-body">
+      <div class="grabber" aria-hidden="true"></div>
+      <h2 id="perms-title">Let it ring.</h2>
+      <p class="hint">Seat Radar works like an alarm clock. Android needs these on so it can look while the phone sleeps and ring over the lock screen.</p>
+      <ul class="checklist" id="perm-checks"></ul>
+      <div class="sheet-actions">
+        <button class="btn ghost" id="perms-anyway" type="button">Start anyway</button>
+        <button class="btn lime" id="perms-go" type="button">Start the radar</button>
+      </div>
+    </div>
+  </dialog>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+</div>
+</body>
+</html>

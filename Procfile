@@ -1,1 +1,0 @@
-web: python playwright_bms_monitor.py --continuous
