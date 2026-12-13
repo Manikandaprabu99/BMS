@@ -27,7 +27,7 @@ public class WatchService extends Service {
     static final String EXTRA_FRESH = "fresh";
     private static final long MAX_BACKOFF_S = 900;
     private static final long RING_MS = 10 * 60_000L;
-    private static final String PAUSED = "Android paused the watch. Open Seat Radar to resume it.";
+    private static final String PAUSED = "Android paused the watch. Open Pinpop to resume it.";
     static volatile boolean alive;
 
     private ScheduledExecutorService loop;
@@ -108,7 +108,7 @@ public class WatchService extends Service {
         Notifications.channels(this);
         loop = Executors.newSingleThreadScheduledExecutor();
         PowerManager pm = (PowerManager) getSystemService(POWER_SERVICE);
-        wake = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "SeatRadar:watch");
+        wake = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "Pinpop:watch");
         wake.setReferenceCounted(false);
     }
 
@@ -186,7 +186,7 @@ public class WatchService extends Service {
         List<Show> fresh = new ArrayList<>();
         String state, message, note;
         try {
-            String html = BmsClient.fetch(url);
+            String html = BmsClient.fetch(this, url);
             List<Show> all = BmsParser.parse(html, url, "");
             PageCache.remember(url, new PageCache.Page(SystemClock.elapsedRealtime(), Ist.clock(), all));
             List<Show> movie = BmsParser.filter(all, w.movie);
@@ -230,7 +230,8 @@ public class WatchService extends Service {
             PageCache.noteBlocked(SystemClock.elapsedRealtime());
             delay = Math.max(interval, Math.min(delay * 2, MAX_BACKOFF_S));
             state = "blocked";
-            message = "BookMyShow is refusing requests (" + e.getMessage() + "). Next try in " + later(delay) + ".";
+            message = "BookMyShow is refusing requests (" + e.getMessage() + "). Next try in " + later(delay) + "."
+                    + BmsClient.refusedHint();
             note = message;
         } catch (IOException e) {
             delay = interval;

@@ -2,7 +2,7 @@
 
 Two ways to catch ₹50-₹70 seats on BookMyShow:
 
-- **Seat Radar, the Android app** (recommended): your phone checks the
+- **Pinpop, the Android app** (recommended): your phone checks the
   cinema page itself and rings like an alarm clock, even when it's locked.
   No laptop and no Twilio.
 - **The laptop version**: a Python app that phones you through Twilio. See
@@ -12,14 +12,17 @@ Both only read the public theatre page over plain HTTP. There is no browser
 automation and no auto-booking: when it rings, open BookMyShow and book the
 seat yourself.
 
-## Seat Radar (Android app)
+## Pinpop (Android app)
 
 ### Install
 
 On your Android phone, open this repo's **Releases** page, download the latest
-`seat-radar-vX.Y.Z.apk` and tap it. Android asks once to allow installs from
+`pinpop-vX.Y.Z.apk` and tap it. Android asks once to allow installs from
 your browser. A newer release installs over the old one and keeps your
 settings.
+
+It needs Android 14 or newer, or Android 12-13 with the latest Google Play
+system update: BookMyShow only answers HTTP/2, and that is where Android has it.
 
 ### Use
 
@@ -38,6 +41,9 @@ each show as a blip on a 24-hour dial. When seats in your band open, it rings
 on the alarm volume for up to 10 minutes. **Book on BookMyShow** silences it
 and opens the cinema page. If BookMyShow refuses requests, the app says so and
 waits longer between looks.
+
+Settings also has **Theme**: Lime, Mint, Sky, Violet or Rose. The colours change
+at once and stay on that phone.
 
 ### Web demo
 

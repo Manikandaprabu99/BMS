@@ -5,13 +5,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="dark">
 <meta name="theme-color" content="#0E1113">
-<meta name="description" content="Seat Radar watches one cinema's BookMyShow page and rings like an alarm clock when seats in your price band open.">
+<meta name="description" content="Pinpop watches one cinema's BookMyShow page and rings like an alarm clock when seats in your price band open.">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
-<title>Seat Radar</title>
+<title>Pinpop</title>
 <link rel="icon" href="icons/favicon.svg" type="image/svg+xml">
 <link rel="preload" href="fonts/space-grotesk-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/doto-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="css/app.css">
+<script src="js/theme.js"></script>
 <script src="vendor/capacitor.js" defer></script>
 <script type="module" src="js/app.js"></script>
 </head>
@@ -29,7 +30,7 @@
       <div class="brand">
         <span class="mini-radar" aria-hidden="true"></span>
         <span class="brand-text">
-          <span class="label lime">Seat Radar</span>
+          <span class="label accent">Pinpop</span>
           <button class="theatre" id="theatre-name" type="button" aria-haspopup="dialog"></button>
         </span>
       </div>
@@ -103,7 +104,7 @@
     <header class="top">
       <div class="brand">
         <span class="brand-text">
-          <span class="label lime">Seat Radar</span>
+          <span class="label accent">Pinpop</span>
           <span class="theatre static" id="watch-theatre"></span>
         </span>
       </div>
@@ -164,7 +165,7 @@
     <div class="ripples" aria-hidden="true"><i></i><i></i><i></i></div>
     <div class="found-inner">
       <header class="found-top">
-        <span class="label ink">Seat Radar</span>
+        <span class="label ink">Pinpop</span>
         <span class="alarm-tag">
           <svg class="bell" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 16V11a6 6 0 0112 0v5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 004 0"/></svg>
           <span id="alarm-tag-text">Alarm</span>
@@ -217,6 +218,16 @@
         </div>
         <p class="hint">Longer gaps are gentler on BookMyShow and on your battery.</p>
       </section>
+      <section class="field">
+        <span class="label" id="theme-label">Theme</span>
+        <div class="themes" id="themes" role="radiogroup" aria-labelledby="theme-label">
+          <label class="swatch" data-theme="lime"><input type="radio" name="theme" value="lime"><i aria-hidden="true"></i>Lime</label>
+          <label class="swatch" data-theme="mint"><input type="radio" name="theme" value="mint"><i aria-hidden="true"></i>Mint</label>
+          <label class="swatch" data-theme="sky"><input type="radio" name="theme" value="sky"><i aria-hidden="true"></i>Sky</label>
+          <label class="swatch" data-theme="violet"><input type="radio" name="theme" value="violet"><i aria-hidden="true"></i>Violet</label>
+          <label class="swatch" data-theme="rose"><input type="radio" name="theme" value="rose"><i aria-hidden="true"></i>Rose</label>
+        </div>
+      </section>
       <section class="field native-only">
         <span class="label">Ringing</span>
         <ul class="checklist" id="settings-checks"></ul>
@@ -225,7 +236,7 @@
       <p class="hint about" id="about"></p>
       <div class="sheet-actions">
         <button class="btn ghost" type="button" data-close>Cancel</button>
-        <button class="btn lime" id="settings-save" type="button">Save</button>
+        <button class="btn accent" id="settings-save" type="button">Save</button>
       </div>
     </div>
   </dialog>
@@ -234,11 +245,11 @@
     <div class="sheet-body">
       <div class="grabber" aria-hidden="true"></div>
       <h2 id="perms-title">Let it ring.</h2>
-      <p class="hint">Seat Radar works like an alarm clock. Android needs these on so it can look while the phone sleeps and ring over the lock screen.</p>
+      <p class="hint">Pinpop works like an alarm clock. Android needs these on so it can look while the phone sleeps and ring over the lock screen.</p>
       <ul class="checklist" id="perm-checks"></ul>
       <div class="sheet-actions">
         <button class="btn ghost" id="perms-anyway" type="button">Start anyway</button>
-        <button class="btn lime" id="perms-go" type="button">Start the radar</button>
+        <button class="btn accent" id="perms-go" type="button">Start the radar</button>
       </div>
     </div>
   </dialog>

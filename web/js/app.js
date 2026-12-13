@@ -9,6 +9,7 @@ const REDUCED = matchMedia('(prefers-reduced-motion: reduce)');
 const SWEEP_MS = 4000;
 const REPO = 'Manikandaprabu99/BMS';
 const STORE_KEY = 'seat-radar:pick';
+const THEME_KEY = 'pinpop:theme';
 const PLACEHOLDER_TIERS = [{ name: '', price: -1 }, { name: '', price: -1 }, { name: '', price: -1 }];
 const HIT = [
   { transform: 'scale(2.5)', opacity: 1 },
@@ -1008,7 +1009,8 @@ function openSettings() {
   $('#theatre-parsed').textContent = `${cityName(t.city)} · ${t.code}`;
   settingsInterval = state.interval;
   renderIntervals();
-  const version = state.config.version ? `Seat Radar ${state.config.version}. ` : '';
+  renderThemes();
+  const version = state.config.version ? `Pinpop ${state.config.version}. ` : '';
   const about = $('#about');
   about.replaceChildren(`${version}Reads one cinema's public BookMyShow page; it never logs in, books or pays. Fonts: Space Grotesk and Doto (SIL Open Font License). `);
   const link = el('a', '', native ? 'Check for a newer version' : 'Get the Android app');
@@ -1030,6 +1032,48 @@ function renderIntervals() {
   for (const b of $('#interval').children) b.setAttribute('aria-pressed', String(Number(b.dataset.s) === settingsInterval));
 }
 
+function renderThemes() {
+  const now = document.documentElement.dataset.theme || 'lime';
+  for (const input of $('#themes').querySelectorAll('input')) {
+    input.checked = input.value === now;
+    input.parentElement.classList.toggle('on', input.checked);
+  }
+}
+
+function syncThemeColor() {
+  const bg = getComputedStyle(document.documentElement).getPropertyValue('--bg').trim();
+  $('meta[name="theme-color"]')?.setAttribute('content', bg);
+}
+
+// Applies at once and is kept on this device; the new colours grow out of the tapped swatch.
+function setTheme(name, from) {
+  const root = document.documentElement;
+  try {
+    localStorage.setItem(THEME_KEY, name);
+  } catch {
+    // storage blocked: the theme lasts until the app closes
+  }
+  const swap = () => {
+    root.dataset.theme = name;
+    syncThemeColor();
+    renderThemes();
+  };
+  if (!document.startViewTransition || REDUCED.matches) {
+    swap();
+    return;
+  }
+  const r = from.getBoundingClientRect();
+  const x = r.left + r.width / 2;
+  const y = r.top + r.height / 2;
+  root.style.setProperty('--tx', `${x}px`);
+  root.style.setProperty('--ty', `${y}px`);
+  root.style.setProperty('--tr', `${Math.ceil(Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y)))}px`);
+  root.classList.add('theme-swap');
+  const t = document.startViewTransition(swap);
+  t.ready.catch(() => {});
+  t.finished.finally(() => root.classList.remove('theme-swap'));
+}
+
 function wireSettings() {
   const dialog = $('#settings');
   dialog.querySelectorAll('[data-close]').forEach((b) => b.addEventListener('click', () => dialog.close()));
@@ -1045,6 +1089,7 @@ function wireSettings() {
       renderIntervals();
     });
   }
+  $('#themes').addEventListener('change', (e) => setTheme(e.target.value, e.target.nextElementSibling));
   $('#theatre-link').addEventListener('input', () => {
     const parsed = parseTheatreLink($('#theatre-link').value);
     $('#theatre-link').classList.toggle('bad', !parsed && Boolean($('#theatre-link').value.trim()));
@@ -1092,6 +1137,7 @@ function wireSettings() {
 
 async function boot() {
   document.documentElement.classList.toggle('native', native);
+  syncThemeColor();
   if (!native) {
     $('#demo-banner').hidden = false;
     $('#get-app').href = releasesUrl();

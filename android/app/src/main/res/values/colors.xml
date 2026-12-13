@@ -2,4 +2,5 @@
 <resources>
     <color name="radar_bg">#0E1113</color>
     <color name="radar_lime">#C6F432</color>
+    <color name="pop_red">#FF3D2E</color>
 </resources>

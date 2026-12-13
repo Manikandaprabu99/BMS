@@ -126,7 +126,7 @@ public class SeatWatchPlugin extends Plugin {
                     stale = true;
                 } else {
                     try {
-                        String html = BmsClient.fetch(url);
+                        String html = BmsClient.fetch(getContext(), url);
                         page = new PageCache.Page(now, Ist.clock(), BmsParser.parse(html, url, ""));
                         PageCache.remember(url, page);
                     } catch (BmsClient.Blocked e) {
@@ -141,7 +141,7 @@ public class SeatWatchPlugin extends Plugin {
                     }
                 }
                 if (page == null) {
-                    call.reject(BLOCKED, "BLOCKED");
+                    call.reject(BLOCKED + BmsClient.refusedHint(), "BLOCKED");
                     return;
                 }
             }
@@ -268,12 +268,12 @@ public class SeatWatchPlugin extends Plugin {
     public void openUrl(PluginCall call) {
         String url = call.getString("url", "");
         if (!Links.allowed(url)) {
-            call.reject("That link isn't one Seat Radar opens.", "INVALID");
+            call.reject("That link isn't one Pinpop opens.", "INVALID");
             return;
         }
         Activity activity = getActivity();
         if (!(activity instanceof MainActivity)) {
-            call.reject("Seat Radar isn't open.", "UNAVAILABLE");
+            call.reject("Pinpop isn't open.", "UNAVAILABLE");
             return;
         }
         activity.runOnUiThread(() -> {

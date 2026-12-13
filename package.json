@@ -1,8 +1,8 @@
 {
-  "name": "seat-radar",
+  "name": "pinpop",
   "version": "1.0.0",
   "private": true,
-  "description": "Seat Radar: watches a BookMyShow theatre for seats in your price band and rings your phone.",
+  "description": "Pinpop: watches a BookMyShow theatre for seats in your price band and rings your phone.",
   "scripts": {
     "web:vendor": "node scripts/vendor-web.mjs",
     "web:serve": "node scripts/serve-web.mjs",

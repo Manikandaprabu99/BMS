@@ -37,7 +37,7 @@ final class Notifications {
         NotificationManager nm = ctx.getSystemService(NotificationManager.class);
         if (nm == null) return;
         NotificationChannel watch = new NotificationChannel(WATCH, "Watching", NotificationManager.IMPORTANCE_LOW);
-        watch.setDescription("Shown while Seat Radar checks BookMyShow");
+        watch.setDescription("Shown while Pinpop checks BookMyShow");
         watch.setShowBadge(false);
         NotificationChannel alarm = new NotificationChannel(ALARM, "Seats open", NotificationManager.IMPORTANCE_HIGH);
         alarm.setDescription("Rings when seats in your price band open");
@@ -73,9 +73,9 @@ final class Notifications {
             text = last.optString("message", "Watching");
         }
         NotificationCompat.Builder b = new NotificationCompat.Builder(ctx, WATCH)
-                .setSmallIcon(R.drawable.ic_stat_radar)
+                .setSmallIcon(R.drawable.ic_stat_pinpop)
                 .setColor(LIME)
-                .setContentTitle(w == null ? "Seat Radar" : "Watching " + title(w))
+                .setContentTitle(w == null ? "Pinpop" : "Watching " + title(w))
                 .setContentText(text)
                 .setStyle(new NotificationCompat.BigTextStyle().bigText(text))
                 .setContentIntent(openApp(ctx, false))
@@ -102,7 +102,7 @@ final class Notifications {
                 + show.optString("tier") + " ₹" + Watch.whole(show.optDouble("price", 0))
                 + (screen.isEmpty() ? "" : " · " + screen) + (more > 0 ? " · +" + more + " more" : "");
         NotificationCompat.Builder b = new NotificationCompat.Builder(ctx, ALARM)
-                .setSmallIcon(R.drawable.ic_stat_radar)
+                .setSmallIcon(R.drawable.ic_stat_pinpop)
                 .setColor(RED)
                 .setContentTitle("Seats open · " + show.optString("movie"))
                 .setContentText(text)
@@ -123,10 +123,10 @@ final class Notifications {
 
     static Notification test(Context ctx) {
         return new NotificationCompat.Builder(ctx, ALARM)
-                .setSmallIcon(R.drawable.ic_stat_radar)
+                .setSmallIcon(R.drawable.ic_stat_pinpop)
                 .setColor(RED)
                 .setContentTitle("Test alarm")
-                .setContentText("This is how Seat Radar rings when seats open.")
+                .setContentText("This is how Pinpop rings when seats open.")
                 .setCategory(NotificationCompat.CATEGORY_ALARM)
                 .setPriority(NotificationCompat.PRIORITY_HIGH)
                 .setTimeoutAfter(6_000)

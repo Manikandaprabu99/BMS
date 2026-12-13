@@ -1,9 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="14 14 80 80">
-  <rect x="14" y="14" width="80" height="80" rx="20" fill="#0E1113"/>
-  <path d="M54 54V24a30 30 0 0 1 25.98 15z" fill="#C6F432" fill-opacity=".3"/>
-  <circle cx="54" cy="54" r="30" fill="none" stroke="#C6F432" stroke-width="4"/>
-  <circle cx="54" cy="54" r="18" fill="none" stroke="#C6F432" stroke-opacity=".45" stroke-width="3"/>
-  <path d="M54 54l25.98-15" stroke="#C6F432" stroke-width="4" stroke-linecap="round"/>
-  <circle cx="71.3" cy="64" r="5" fill="#C6F432"/>
-  <circle cx="54" cy="54" r="4" fill="#C6F432"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="18 18 72 72"><rect x="18" y="18" width="72" height="72" rx="16" fill="#FF3D2E"/><path fill="#F4F1EC" fill-rule="evenodd" d="M54.00,86.32 L35.28,61.33 A8.01,8.01 0 0,1 36.49,50.43 A8.60,8.60 0 0,1 45.84,37.61 A8.99,8.99 0 0,1 62.16,37.61 A8.60,8.60 0 0,1 71.51,50.43 A8.01,8.01 0 0,1 72.72,61.33 Z M60.06,52.13 A6.06,6.06 0 1,0 47.94,52.13 A6.06,6.06 0 1,0 60.06,52.13 Z"/><path fill="none" stroke="#FFC83D" stroke-width="3.32" stroke-linecap="round" d="M54.00,28.09 L54.00,23.79 M35.06,35.37 L31.67,32.73 M72.94,35.37 L76.33,32.73"/></svg>

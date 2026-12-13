@@ -41,7 +41,7 @@ bms_session.json
 logs/
 booking_error.png
 
-# Seat Radar app
+# Pinpop app
 node_modules/
 web/vendor/
 !/package.json

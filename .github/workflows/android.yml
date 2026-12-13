@@ -59,23 +59,23 @@ jobs:
           chmod +x gradlew
           if [ -n "$SEAT_RADAR_KEYSTORE" ]; then
             ./gradlew --no-daemon testDebugUnitTest assembleRelease
-            cp app/build/outputs/apk/release/app-release.apk "$GITHUB_WORKSPACE/seat-radar-$SEAT_RADAR_VERSION_NAME.apk"
+            cp app/build/outputs/apk/release/app-release.apk "$GITHUB_WORKSPACE/pinpop-$SEAT_RADAR_VERSION_NAME.apk"
           else
             ./gradlew --no-daemon testDebugUnitTest assembleDebug
-            cp app/build/outputs/apk/debug/app-debug.apk "$GITHUB_WORKSPACE/seat-radar-$SEAT_RADAR_VERSION_NAME.apk"
+            cp app/build/outputs/apk/debug/app-debug.apk "$GITHUB_WORKSPACE/pinpop-$SEAT_RADAR_VERSION_NAME.apk"
           fi
 
       - uses: actions/upload-artifact@v4
         with:
-          name: seat-radar-apk
-          path: seat-radar-*.apk
+          name: pinpop-apk
+          path: pinpop-*.apk
 
       - name: Publish release
         if: github.ref_type == 'tag'
         uses: softprops/action-gh-release@v2
         with:
-          files: seat-radar-*.apk
+          files: pinpop-*.apk
           body: |
-            Open this page on your Android phone, download **seat-radar-${{ github.ref_name }}.apk** and tap it to install. Android asks once to allow installs from your browser.
+            Open this page on your Android phone, download **pinpop-${{ github.ref_name }}.apk** and tap it to install. Android asks once to allow installs from your browser.
 
             Already installed? This installs over it and keeps your cinema and settings.
