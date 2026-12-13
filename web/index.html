@@ -41,6 +41,12 @@
       </button>
     </header>
 
+    <button class="radar-on" id="radar-on" type="button" hidden>
+      <span class="live" id="radar-on-live"><i aria-hidden="true"></i><span id="radar-on-state">Live</span></span>
+      <span class="radar-on-text"><b>Back to the radar</b><small id="radar-on-what"></small></span>
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
+    </button>
+
     <h1 class="kinetic title" id="pick-title"></h1>
 
     <section class="field" aria-label="Movie">
@@ -95,7 +101,7 @@
       <button class="start" id="start" type="button">
         <span class="start-ring" aria-hidden="true"></span>
         <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4.5"/><path class="sweep-line" d="M12 12l6.4-6.4"/></svg>
-        <span>Start the radar</span>
+        <span id="start-text">Start the radar</span>
       </button>
       <p class="cta-note" id="cta-note"></p>
     </div>
@@ -213,12 +219,14 @@
       <section class="field">
         <span class="label" id="interval-label">Look every</span>
         <div class="seg" id="interval" role="group" aria-labelledby="interval-label">
+          <button type="button" data-s="10">10 s</button>
+          <button type="button" data-s="20">20 s</button>
           <button type="button" data-s="30">30 s</button>
           <button type="button" data-s="60">1 min</button>
           <button type="button" data-s="120">2 min</button>
           <button type="button" data-s="300">5 min</button>
         </div>
-        <p class="hint">Longer gaps are gentler on BookMyShow and on your battery.</p>
+        <p class="hint" id="interval-hint">Longer gaps are gentler on BookMyShow and on your battery.</p>
       </section>
       <section class="field">
         <span class="label" id="theme-label">Theme</span>
@@ -244,6 +252,11 @@
           <label class="knob-row"><span>Bright</span><input class="knob" id="knob-b" type="range" min="0" max="100" step="1"></label>
           <p class="hint" id="custom-hint" aria-live="polite">Mix any colour; it always stays readable on the dark screen.</p>
         </div>
+      </section>
+      <section class="field">
+        <span class="label" id="icon-label">App icon</span>
+        <div class="icons" id="icons" role="radiogroup" aria-labelledby="icon-label"></div>
+        <p class="hint" id="icon-hint" aria-live="polite"></p>
       </section>
       <section class="field native-only">
         <span class="label">Ringing</span>

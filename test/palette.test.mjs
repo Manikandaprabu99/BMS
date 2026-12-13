@@ -1,12 +1,14 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
+import { DEFAULT_GLYPH, GLYPHS } from '../web/js/glyph.js';
 import {
   LIGHT_MAX, LIGHT_MIN, PRESETS, hexToKnobs, hexToOklch, hexToRgb, knobsToHex, maxChroma, nearestPreset,
   oklchToHex, rgbToHex, themeTokens,
 } from '../web/js/palette.js';
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
+const res = (path) => new URL(`../android/app/src/main/res/${path}`, import.meta.url);
 const HEX = /^#[0-9A-F]{6}$/;
 
 function luminance(hex) {
@@ -96,23 +98,42 @@ test('custom colours pick the closest launcher icon', () => {
   assert.equal(nearestPreset('#00FF00'), 'lime');
 });
 
-test('presets match the stylesheet, picker, launcher icons and Android code', () => {
+test('presets and icon designs match the stylesheet, picker, launcher entries and Android code', () => {
   const names = Object.keys(PRESETS);
+  const designs = Object.keys(GLYPHS);
   const css = read('web/css/app.css');
   for (const name of names.filter((n) => n !== 'lime')) assert.ok(css.includes(`[data-theme="${name}"]`), name);
   const radios = [...read('web/index.html').matchAll(/name="theme" value="([a-z]+)"/g)].map((m) => m[1]);
   assert.deepEqual(radios, [...names, 'custom']);
+
+  const cap = (s) => s[0].toUpperCase() + s.slice(1);
+  const want = designs.flatMap((d) => names.map((n) => ({
+    name: `.Icon${d === DEFAULT_GLYPH ? '' : cap(d)}${cap(n)}`, icon: `${d}_${n}`,
+  })));
   const manifest = read('android/app/src/main/AndroidManifest.xml');
   const aliases = [...manifest.matchAll(/<activity-alias\b[^>]*>/g)].map(([tag]) => ({
-    name: tag.match(/android:name="\.Icon([A-Za-z]+)"/)?.[1].toLowerCase(),
+    name: tag.match(/android:name="([^"]+)"/)?.[1],
     on: tag.includes('android:enabled="true"'),
-    icon: tag.match(/android:icon="@mipmap\/ic_launcher_([a-z]+)"/)?.[1],
+    icon: tag.match(/android:icon="@mipmap\/ic_launcher_([a-z_]+)"/)?.[1],
+    round: tag.match(/android:roundIcon="@mipmap\/ic_launcher_([a-z_]+)"/)?.[1],
   }));
-  assert.deepEqual(aliases.map((a) => a.name), names);
-  assert.deepEqual(aliases.map((a) => a.icon), names);
-  assert.deepEqual(aliases.filter((a) => a.on).map((a) => a.name), ['lime']);
+  assert.deepEqual(aliases.map(({ name, icon }) => ({ name, icon })), want);
+  assert.deepEqual(aliases.map((a) => a.round), want.map((w) => w.icon));
+  assert.deepEqual(aliases.filter((a) => a.on).map((a) => a.name), ['.IconLime'], 'Reel beat in lime starts on');
+  for (const { icon } of want) assert.ok(existsSync(res(`mipmap-anydpi-v26/ic_launcher_${icon}.xml`)), icon);
+  for (const d of designs) {
+    for (const kind of ['ic_launcher_foreground_', 'ic_launcher_monochrome_', 'ic_stat_']) {
+      assert.ok(existsSync(res(`drawable/${kind}${d}.xml`)), `${kind}${d}`);
+    }
+  }
+
   const java = read('android/app/src/main/java/io/github/manikandaprabu99/seatradar/Appearance.java');
-  assert.ok(java.includes(names.map((n) => `"${n}"`).join(', ')), 'Appearance.ICONS order');
+  const strings = (field) => [...(java.match(new RegExp(`${field} =\\s*Arrays\\.asList\\(([^)]*)\\)`))?.[1] ?? '')
+    .matchAll(/"([a-z]+)"/g)].map((m) => m[1]);
+  assert.deepEqual(strings('ICONS'), names, 'Appearance.ICONS order');
+  assert.deepEqual(strings('DESIGNS'), designs, 'Appearance.DESIGNS order');
+  const stat = [...(java.match(/STAT_ICONS = \{([^}]*)\}/)?.[1] ?? '').matchAll(/ic_stat_([a-z]+)/g)].map((m) => m[1]);
+  assert.deepEqual(stat, designs, 'Appearance.STAT_ICONS order');
   const colors = read('android/app/src/main/res/values/launcher_colors.xml');
   for (const [name, hex] of Object.entries(PRESETS)) assert.ok(colors.includes(`"launcher_${name}">${hex}<`), name);
 });

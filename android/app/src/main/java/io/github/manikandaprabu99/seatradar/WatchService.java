@@ -26,6 +26,7 @@ import org.json.JSONObject;
 public class WatchService extends Service {
     static final String EXTRA_FRESH = "fresh";
     private static final long MAX_BACKOFF_S = 900;
+    private static final long MIN_BACKOFF_S = 60; // a refusal waits at least this long, even on a 10 s interval
     private static final long RING_MS = 10 * 60_000L;
     static volatile boolean alive;
 
@@ -228,7 +229,7 @@ public class WatchService extends Service {
             }
         } catch (BmsClient.Blocked e) {
             PageCache.noteBlocked(SystemClock.elapsedRealtime());
-            delay = Math.max(interval, Math.min(delay * 2, MAX_BACKOFF_S));
+            delay = Math.max(Math.max(interval, MIN_BACKOFF_S), Math.min(delay * 2, MAX_BACKOFF_S));
             state = "blocked";
             message = "BookMyShow is refusing requests (" + e.getMessage() + "). Next try in " + later(delay) + "."
                     + BmsClient.refusedHint();

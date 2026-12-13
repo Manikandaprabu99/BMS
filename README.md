@@ -36,18 +36,22 @@ system update: BookMyShow only answers HTTP/2, and that is where Android has it.
    alarm can't be missed: notifications, ringing over the lock screen,
    unrestricted battery, and alarm volume.
 
-The radar reads the page every minute (30 s to 5 min in settings) and shows
+The radar reads the page every minute (10 s to 5 min in settings) and shows
 each show as a blip on a 24-hour dial. When seats in your band open, it rings
 on the alarm volume for up to 10 minutes. **Book on BookMyShow** silences it
 and opens the cinema page. If BookMyShow refuses requests, the app says so and
-waits longer between looks.
+waits longer between looks. Back (button or gesture) leaves the radar running
+and returns to the first screen, where **Back to the radar** leads back to it.
 
 Settings also has **Theme**: nine colours (Lime, Mint, Aqua, Sky, Blue, Violet,
 Orchid, Rose, Mono) or **Custom**, where you mix your own with the Hue, Vivid
 and Bright sliders or type a hex code. The colours change at once and stay on
-that phone. The home-screen icon and the notification colour follow the theme;
-the icon changes after you leave the app, and some launchers then move or drop
-the home-screen shortcut, so add it again from the app drawer if it goes.
+that phone. **App icon** picks one of five designs (Reel beat, Film strip,
+Clapperboard, Beat strip, Ticket). The home-screen icon shows that design in
+the theme colour, and the notification icon and colour follow it; the
+home-screen icon changes after you leave the app, and some launchers then move
+or drop the home-screen shortcut, so add it again from the app drawer if it
+goes.
 
 ### Web demo
 

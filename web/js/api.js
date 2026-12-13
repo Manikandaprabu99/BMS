@@ -20,6 +20,7 @@ function nativeApi() {
     openSettings: (what) => p.openSettings({ what }),
     openUrl: (url) => p.openUrl({ url }),
     setAppearance: (a) => p.setAppearance(a),
+    setBack: (enabled) => p.setBack({ enabled }),
     lastCrash: () => p.lastCrash(),
     clearCrash: () => p.clearCrash(),
     shareCrash: () => p.shareCrash(),

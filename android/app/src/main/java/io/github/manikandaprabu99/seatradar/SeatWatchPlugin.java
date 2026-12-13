@@ -13,6 +13,7 @@ import android.os.Build;
 import android.os.PowerManager;
 import android.os.SystemClock;
 import android.provider.Settings;
+import androidx.activity.OnBackPressedCallback;
 import androidx.core.app.NotificationManagerCompat;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.PermissionState;
@@ -43,12 +44,20 @@ public class SeatWatchPlugin extends Plugin {
         notifyListeners("status", js(status));
         if (!status.optBoolean("alarm")) alarmMode(false);
     };
+    // On while the web app has a sheet or screen to step back from; otherwise back leaves the app as usual.
+    private final OnBackPressedCallback back = new OnBackPressedCallback(false) {
+        @Override
+        public void handleOnBackPressed() {
+            notifyListeners("back", new JSObject());
+        }
+    };
 
     @Override
     public void load() {
         Notifications.channels(getContext());
         WatchBus.listen(listener);
         WatchService.resumeIfNeeded(getContext());
+        getActivity().getOnBackPressedDispatcher().addCallback(getActivity(), back);
     }
 
     @Override
@@ -91,8 +100,8 @@ public class SeatWatchPlugin extends Plugin {
         String name = call.getString("name");
         Integer interval = call.getInt("interval");
         String problem = Theatre.problem(city, slug, code, name);
-        if (problem == null && (interval == null || interval < 30 || interval > 3600)) {
-            problem = "Check every 30 seconds to 60 minutes.";
+        if (problem == null && (interval == null || interval < 10 || interval > 3600)) {
+            problem = "Check every 10 seconds to 60 minutes.";
         }
         if (problem != null) {
             call.reject(problem, "INVALID");
@@ -297,10 +306,17 @@ public class SeatWatchPlugin extends Plugin {
 
     @PluginMethod
     public void setAppearance(PluginCall call) {
-        if (!Appearance.save(getContext(), call.getString("icon"), call.getString("accent"))) {
-            call.reject("Unknown theme.", "INVALID");
+        if (!Appearance.save(getContext(), call.getString("icon"), call.getString("accent"), call.getString("design"))) {
+            call.reject("Unknown theme or icon.", "INVALID");
             return;
         }
+        call.resolve();
+    }
+
+    @PluginMethod
+    public void setBack(PluginCall call) {
+        boolean on = call.getBoolean("enabled", false);
+        getActivity().runOnUiThread(() -> back.setEnabled(on));
         call.resolve();
     }
 

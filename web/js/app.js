@@ -6,7 +6,7 @@ import {
 import {
   LIGHT_MAX, LIGHT_MIN, PRESETS, hexToKnobs, knobsToHex, maxChroma, nearestPreset, oklchToHex, themeTokens,
 } from './palette.js';
-import { iconSvg } from './glyph.js';
+import { GLYPHS, glyphOf, iconSvg } from './glyph.js';
 
 const $ = (sel) => document.querySelector(sel);
 const REDUCED = matchMedia('(prefers-reduced-motion: reduce)');
@@ -16,6 +16,7 @@ const STORE_KEY = 'seat-radar:pick';
 const THEME_KEY = 'pinpop:theme';
 const CUSTOM_KEY = 'pinpop:custom';
 const TOKENS_KEY = 'pinpop:tokens';
+const ICON_KEY = 'pinpop:icon';
 const CUSTOM_HINT = 'Mix any colour; it always stays readable on the dark screen.';
 const PLACEHOLDER_TIERS = [{ name: '', price: -1 }, { name: '', price: -1 }, { name: '', price: -1 }];
 const HIT = [
@@ -44,6 +45,7 @@ const state = {
   foundShow: null,
   drawnLook: null,
   interval: 60,
+  browsing: false, // stepped back from a running radar to the pick screen
 };
 let sweepAnim = null;
 let toastTimer = 0;
@@ -57,6 +59,12 @@ function el(tag, className, text) {
 
 function toast(message) {
   const t = $('#toast');
+  // An open sheet covers the page, so the toast moves into it to stay visible.
+  const host = document.querySelector('dialog[open]') || $('#app');
+  if (t.parentElement !== host) {
+    host.append(t);
+    void t.offsetWidth; // keeps the slide-in after the move
+  }
   t.textContent = message;
   t.classList.add('show');
   clearTimeout(toastTimer);
@@ -418,9 +426,31 @@ function renderTheatre() {
   const btn = $('#theatre-name');
   btn.textContent = t.name;
   btn.setAttribute('aria-label', `Cinema: ${t.name}. Change in settings`);
-  $('#cta-note').textContent = native
-    ? `Looks every ${fmtInterval(state.interval)} · rings even when locked`
-    : 'Demo looks every 9 s and beeps when it finds seats';
+  renderCta();
+}
+
+function renderCta() {
+  const running = state.browsing && Boolean(state.status?.running);
+  $('#start-text').textContent = running ? 'Watch this instead' : 'Start the radar';
+  $('#cta-note').textContent = running
+    ? 'Replaces the radar that’s on now'
+    : native
+      ? `Looks every ${fmtInterval(state.interval)} · rings even when locked`
+      : 'Demo looks every 9 s and beeps when it finds seats';
+}
+
+// Shown on the pick screen after stepping back from a radar that is still running.
+function renderRadarOn() {
+  const s = state.status;
+  const on = Boolean(state.browsing && s?.running && s.watch);
+  $('#radar-on').hidden = !on;
+  renderCta();
+  if (!on) return;
+  const w = s.watch;
+  const live = liveFor(s);
+  $('#radar-on-live').className = `live ${live.cls}`;
+  $('#radar-on-state').textContent = live.text;
+  $('#radar-on-what').textContent = [w.movie, w.language, dayShort(w.date), `${rupees(w.min)}–${rupees(w.max)}`].filter(Boolean).join(' · ');
 }
 
 async function start() {
@@ -533,6 +563,7 @@ function wirePick() {
   hi.addEventListener('input', () => onRange('max'));
 
   $('#start').addEventListener('click', start);
+  $('#radar-on').addEventListener('click', () => go('watch'));
   $('#theatre-name').addEventListener('click', openSettings);
   $('#open-settings').addEventListener('click', openSettings);
 }
@@ -544,6 +575,7 @@ let target = 'pick';
 function go(screen, animate = true) {
   if (target === screen) return;
   target = screen;
+  if (screen !== 'pick') state.browsing = false;
   const swap = () => {
     for (const id of ['pick', 'watch', 'found']) $(`#screen-${id}`).hidden = id !== screen;
     state.screen = screen;
@@ -559,6 +591,46 @@ function go(screen, animate = true) {
   } else {
     swap();
   }
+}
+
+/* ---------------- back ---------------- */
+
+let backOn = null;
+
+// Android's back gesture comes here only while there is a sheet, list or screen to step back from.
+function syncBack() {
+  const on = state.screen !== 'pick' || !$('#movie-list').hidden || Boolean(document.querySelector('dialog[open]'));
+  if (on === backOn) return;
+  backOn = on;
+  api.setBack(on).catch(() => {});
+}
+
+function onBack() {
+  const sheet = document.querySelector('dialog[open]');
+  if (sheet) {
+    sheet.close();
+  } else if (!$('#movie-list').hidden) {
+    state.listOpen = false;
+    state.active = -1;
+    renderList();
+    $('#movie').blur(); // a later tap on the field opens the list again
+  } else if (state.screen === 'found') {
+    $('#keep').click();
+  } else if (state.screen === 'watch') {
+    state.browsing = Boolean(state.status?.running); // the radar keeps running; a banner leads back to it
+    renderRadarOn();
+    go('pick');
+  }
+}
+
+function wireBack() {
+  const watch = new MutationObserver(syncBack);
+  watch.observe(document.documentElement, { attributes: true, attributeFilter: ['data-screen'] });
+  for (const node of document.querySelectorAll('dialog, #movie-list')) {
+    watch.observe(node, { attributes: true, attributeFilter: ['open', 'hidden'] });
+  }
+  api.on('back', onBack);
+  syncBack();
 }
 
 /* ---------------- watch ---------------- */
@@ -911,9 +983,11 @@ function onStatus(s) {
   } else if (!s.alarm && state.screen === 'found' && !state.preview) {
     go(s.running ? 'watch' : 'pick');
   }
-  if (s.running && state.screen === 'pick') go('watch');
+  if (!s.running) state.browsing = false;
+  if (s.running && state.screen === 'pick' && !state.browsing) go('watch');
   else if (!s.running && s.state === 'stopped' && state.screen === 'watch') go('pick');
   renderWatch(prev);
+  renderRadarOn();
 }
 
 /* ---------------- settings + permissions ---------------- */
@@ -1037,6 +1111,9 @@ function openSettings() {
 
 function renderIntervals() {
   for (const b of $('#interval').children) b.setAttribute('aria-pressed', String(Number(b.dataset.s) === settingsInterval));
+  $('#interval-hint').textContent = settingsInterval < 30
+    ? 'Looking this often uses more battery and data, and BookMyShow is quicker to refuse. If it does, the radar waits longer by itself.'
+    : 'Longer gaps are gentler on BookMyShow and on your battery.';
 }
 
 const TOKEN_NAMES = Object.keys(themeTokens(PRESETS.lime));
@@ -1090,7 +1167,7 @@ function saveTheme(name) {
 
 function pushAppearance(name) {
   const accent = accentOf(name);
-  api.setAppearance({ icon: name === 'custom' ? nearestPreset(accent) : name, accent }).catch(() => {});
+  api.setAppearance({ icon: name === 'custom' ? nearestPreset(accent) : name, accent, design }).catch(() => {});
 }
 
 function renderThemes() {
@@ -1100,6 +1177,61 @@ function renderThemes() {
     input.parentElement.classList.toggle('on', input.checked);
   }
   renderCustom();
+  renderIcons();
+}
+
+let design = loadDesign();
+
+function loadDesign() {
+  try {
+    return glyphOf(localStorage.getItem(ICON_KEY));
+  } catch {
+    return glyphOf(null); // storage blocked: the default icon
+  }
+}
+
+function buildIcons() {
+  $('#icons').replaceChildren(...Object.entries(GLYPHS).map(([id, g]) => {
+    const tile = el('label', 'icon-pick');
+    tile.title = g.name;
+    const input = el('input');
+    input.type = 'radio';
+    input.name = 'icon';
+    input.value = id;
+    input.setAttribute('aria-label', g.name);
+    tile.append(input, el('span', 'icon-art'));
+    return tile;
+  }));
+}
+
+// The icon tiles wear the theme colour, as the launcher icon does.
+function renderIcons() {
+  const accent = accentOf(themeName());
+  for (const tile of $('#icons').children) {
+    const input = tile.firstElementChild;
+    const art = tile.lastElementChild;
+    input.checked = input.value === design;
+    tile.classList.toggle('on', input.checked);
+    if (art.dataset.accent !== accent) {
+      art.dataset.accent = accent;
+      art.innerHTML = iconSvg(accent, input.value);
+    }
+  }
+  $('#icon-hint').textContent = `${GLYPHS[design].name}. ${native
+    ? 'Takes the theme colour. Android swaps the home-screen icon when you leave the app; some launchers move the shortcut.'
+    : 'Takes the theme colour. The Android app shows it on the home screen; here it is the tab icon.'}`;
+}
+
+function setDesign(id) {
+  design = glyphOf(id);
+  try {
+    localStorage.setItem(ICON_KEY, design);
+  } catch {
+    // storage blocked: the icon lasts until the app closes
+  }
+  pushAppearance(themeName());
+  syncThemeColor();
+  renderIcons();
 }
 
 function renderCustom() {
@@ -1132,7 +1264,7 @@ function renderCustom() {
 function syncThemeColor() {
   const bg = getComputedStyle(document.documentElement).getPropertyValue('--bg').trim();
   $('meta[name="theme-color"]')?.setAttribute('content', bg);
-  if (!native) $('link[rel="icon"]')?.setAttribute('href', `data:image/svg+xml,${encodeURIComponent(iconSvg(accentOf(themeName())))}`);
+  if (!native) $('link[rel="icon"]')?.setAttribute('href', `data:image/svg+xml,${encodeURIComponent(iconSvg(accentOf(themeName()), design))}`);
 }
 
 // A tapped swatch: the new colours grow out of it.
@@ -1230,6 +1362,9 @@ function wireSettings() {
   }
   $('#themes').addEventListener('change', (e) => setTheme(e.target.value, e.target.nextElementSibling));
   wireCustom();
+  buildIcons();
+  renderIcons();
+  $('#icons').addEventListener('change', (e) => setDesign(e.target.value));
   $('#theatre-link').addEventListener('input', () => {
     const parsed = parseTheatreLink($('#theatre-link').value);
     $('#theatre-link').classList.toggle('bad', !parsed && Boolean($('#theatre-link').value.trim()));
@@ -1300,6 +1435,7 @@ async function boot() {
   wireFound();
   wireSettings();
   wirePerms();
+  wireBack();
   renderSeatmap();
 
   api.on('status', onStatus);

@@ -72,7 +72,7 @@ final class Notifications {
             text = last.optString("message", "Watching");
         }
         NotificationCompat.Builder b = new NotificationCompat.Builder(ctx, WATCH)
-                .setSmallIcon(R.drawable.ic_stat_mark)
+                .setSmallIcon(Appearance.statIcon(ctx))
                 .setColor(Appearance.accent(ctx))
                 .setContentTitle(w == null ? ctx.getString(R.string.app_name) : "Watching " + title(w))
                 .setContentText(text)
@@ -101,7 +101,7 @@ final class Notifications {
                 + show.optString("tier") + " ₹" + Watch.whole(show.optDouble("price", 0))
                 + (screen.isEmpty() ? "" : " · " + screen) + (more > 0 ? " · +" + more + " more" : "");
         NotificationCompat.Builder b = new NotificationCompat.Builder(ctx, ALARM)
-                .setSmallIcon(R.drawable.ic_stat_mark)
+                .setSmallIcon(Appearance.statIcon(ctx))
                 .setColor(RED)
                 .setContentTitle("Seats open · " + show.optString("movie"))
                 .setContentText(text)
@@ -122,7 +122,7 @@ final class Notifications {
 
     static Notification test(Context ctx) {
         return new NotificationCompat.Builder(ctx, ALARM)
-                .setSmallIcon(R.drawable.ic_stat_mark)
+                .setSmallIcon(Appearance.statIcon(ctx))
                 .setColor(RED)
                 .setContentTitle("Test alarm")
                 .setContentText("This is how " + ctx.getString(R.string.app_name) + " rings when seats open.")

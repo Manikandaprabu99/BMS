@@ -197,6 +197,7 @@ export function createDemo() {
       window.open(url, '_blank', 'noopener');
     },
     setAppearance: async () => {},
+    setBack: async () => {},
     lastCrash: async () => ({ text: '' }),
     clearCrash: async () => {},
     shareCrash: async () => {},
