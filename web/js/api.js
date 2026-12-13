@@ -19,6 +19,10 @@ function nativeApi() {
     requestNotifications: () => p.requestNotifications(),
     openSettings: (what) => p.openSettings({ what }),
     openUrl: (url) => p.openUrl({ url }),
+    setAppearance: (a) => p.setAppearance(a),
+    lastCrash: () => p.lastCrash(),
+    clearCrash: () => p.clearCrash(),
+    shareCrash: () => p.shareCrash(),
     on: (event, fn) => p.addListener(event, fn),
   };
 }

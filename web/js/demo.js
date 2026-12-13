@@ -196,6 +196,10 @@ export function createDemo() {
     openUrl: async (url) => {
       window.open(url, '_blank', 'noopener');
     },
+    setAppearance: async () => {},
+    lastCrash: async () => ({ text: '' }),
+    clearCrash: async () => {},
+    shareCrash: async () => {},
     on: (event, fn) => {
       if (!listeners.has(event)) listeners.set(event, new Set());
       listeners.get(event).add(fn);

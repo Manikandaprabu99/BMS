@@ -32,4 +32,4 @@ createServer(async (req, res) => {
     res.writeHead(404, { 'Content-Type': 'text/plain' });
     res.end('Not found');
   }
-}).listen(port, () => console.log(`Pinpop web demo: http://localhost:${port}`));
+}).listen(port, () => console.log(`Pulse web demo: http://localhost:${port}`));

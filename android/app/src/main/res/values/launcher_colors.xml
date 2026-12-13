@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="launcher_lime">#C6F432</color>
+    <color name="launcher_mint">#3FE8B0</color>
+    <color name="launcher_aqua">#2EE0D8</color>
+    <color name="launcher_sky">#4CC9FF</color>
+    <color name="launcher_blue">#7FA6FF</color>
+    <color name="launcher_violet">#B39DFF</color>
+    <color name="launcher_orchid">#EE8AE6</color>
+    <color name="launcher_rose">#FF7AB6</color>
+    <color name="launcher_mono">#ECEEEA</color>
+</resources>

@@ -17,6 +17,7 @@ public class MainActivity extends BridgeActivity {
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
+        CrashLog.install(this);
         Intent launch = getIntent();
         if (launch != null && (savedInstanceState != null
                 || (launch.getFlags() & Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0)) {
@@ -32,6 +33,12 @@ public class MainActivity extends BridgeActivity {
     protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
         handle(intent);
+    }
+
+    @Override
+    public void onStop() {
+        super.onStop();
+        Appearance.applyIcon(this); // swapping the launcher icon while the app is on screen can close it on some phones
     }
 
     private void handle(Intent intent) {

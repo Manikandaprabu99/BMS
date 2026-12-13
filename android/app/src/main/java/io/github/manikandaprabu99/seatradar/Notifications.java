@@ -26,7 +26,6 @@ final class Notifications {
     static final int WATCH_ID = 1;
     static final int FOUND_ID = 2;
     static final int TEST_ID = 3;
-    private static final int LIME = 0xFFC6F432;
     private static final int RED = 0xFFFF3D2E;
     private static final int FLAGS = PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT;
     private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("EEE d MMM", Locale.ENGLISH);
@@ -37,7 +36,7 @@ final class Notifications {
         NotificationManager nm = ctx.getSystemService(NotificationManager.class);
         if (nm == null) return;
         NotificationChannel watch = new NotificationChannel(WATCH, "Watching", NotificationManager.IMPORTANCE_LOW);
-        watch.setDescription("Shown while Pinpop checks BookMyShow");
+        watch.setDescription("Shown while " + ctx.getString(R.string.app_name) + " checks BookMyShow");
         watch.setShowBadge(false);
         NotificationChannel alarm = new NotificationChannel(ALARM, "Seats open", NotificationManager.IMPORTANCE_HIGH);
         alarm.setDescription("Rings when seats in your price band open");
@@ -73,9 +72,9 @@ final class Notifications {
             text = last.optString("message", "Watching");
         }
         NotificationCompat.Builder b = new NotificationCompat.Builder(ctx, WATCH)
-                .setSmallIcon(R.drawable.ic_stat_pinpop)
-                .setColor(LIME)
-                .setContentTitle(w == null ? "Pinpop" : "Watching " + title(w))
+                .setSmallIcon(R.drawable.ic_stat_mark)
+                .setColor(Appearance.accent(ctx))
+                .setContentTitle(w == null ? ctx.getString(R.string.app_name) : "Watching " + title(w))
                 .setContentText(text)
                 .setStyle(new NotificationCompat.BigTextStyle().bigText(text))
                 .setContentIntent(openApp(ctx, false))
@@ -102,7 +101,7 @@ final class Notifications {
                 + show.optString("tier") + " ₹" + Watch.whole(show.optDouble("price", 0))
                 + (screen.isEmpty() ? "" : " · " + screen) + (more > 0 ? " · +" + more + " more" : "");
         NotificationCompat.Builder b = new NotificationCompat.Builder(ctx, ALARM)
-                .setSmallIcon(R.drawable.ic_stat_pinpop)
+                .setSmallIcon(R.drawable.ic_stat_mark)
                 .setColor(RED)
                 .setContentTitle("Seats open · " + show.optString("movie"))
                 .setContentText(text)
@@ -123,10 +122,10 @@ final class Notifications {
 
     static Notification test(Context ctx) {
         return new NotificationCompat.Builder(ctx, ALARM)
-                .setSmallIcon(R.drawable.ic_stat_pinpop)
+                .setSmallIcon(R.drawable.ic_stat_mark)
                 .setColor(RED)
                 .setContentTitle("Test alarm")
-                .setContentText("This is how Pinpop rings when seats open.")
+                .setContentText("This is how " + ctx.getString(R.string.app_name) + " rings when seats open.")
                 .setCategory(NotificationCompat.CATEGORY_ALARM)
                 .setPriority(NotificationCompat.PRIORITY_HIGH)
                 .setTimeoutAfter(6_000)

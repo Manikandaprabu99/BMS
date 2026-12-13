@@ -3,6 +3,10 @@ import {
   addDays, dayParts, dayShort, hhmm, istClock, istHm, istToday, minutesOfDay, nameFromSlug,
   parseTheatreLink, rupees, showState, stampEpoch, theatreUrl, tiersOf,
 } from './util.js';
+import {
+  LIGHT_MAX, LIGHT_MIN, PRESETS, hexToKnobs, knobsToHex, maxChroma, nearestPreset, oklchToHex, themeTokens,
+} from './palette.js';
+import { iconSvg } from './glyph.js';
 
 const $ = (sel) => document.querySelector(sel);
 const REDUCED = matchMedia('(prefers-reduced-motion: reduce)');
@@ -10,6 +14,9 @@ const SWEEP_MS = 4000;
 const REPO = 'Manikandaprabu99/BMS';
 const STORE_KEY = 'seat-radar:pick';
 const THEME_KEY = 'pinpop:theme';
+const CUSTOM_KEY = 'pinpop:custom';
+const TOKENS_KEY = 'pinpop:tokens';
+const CUSTOM_HINT = 'Mix any colour; it always stays readable on the dark screen.';
 const PLACEHOLDER_TIERS = [{ name: '', price: -1 }, { name: '', price: -1 }, { name: '', price: -1 }];
 const HIT = [
   { transform: 'scale(2.5)', opacity: 1 },
@@ -1010,7 +1017,7 @@ function openSettings() {
   settingsInterval = state.interval;
   renderIntervals();
   renderThemes();
-  const version = state.config.version ? `Pinpop ${state.config.version}. ` : '';
+  const version = state.config.version ? `Pulse ${state.config.version}. ` : '';
   const about = $('#about');
   about.replaceChildren(`${version}Reads one cinema's public BookMyShow page; it never logs in, books or pays. Fonts: Space Grotesk and Doto (SIL Open Font License). `);
   const link = el('a', '', native ? 'Check for a newer version' : 'Get the Android app');
@@ -1032,32 +1039,111 @@ function renderIntervals() {
   for (const b of $('#interval').children) b.setAttribute('aria-pressed', String(Number(b.dataset.s) === settingsInterval));
 }
 
+const TOKEN_NAMES = Object.keys(themeTokens(PRESETS.lime));
+let custom = loadCustom();
+
+function loadCustom() {
+  try {
+    const k = JSON.parse(localStorage.getItem(CUSTOM_KEY) || 'null');
+    if (k && [k.h, k.v, k.b].every(Number.isFinite)) return { h: k.h, v: k.v, b: k.b };
+  } catch {
+    // unreadable: Custom starts from the colour in use
+  }
+  return null;
+}
+
+function themeName() {
+  const t = document.documentElement.dataset.theme;
+  if (t === 'custom') return custom ? t : 'lime';
+  return PRESETS[t] ? t : 'lime';
+}
+
+function accentOf(name) {
+  return name === 'custom' ? knobsToHex(custom) : PRESETS[name];
+}
+
+function paintTheme(name) {
+  const root = document.documentElement;
+  const tokens = name === 'custom' ? themeTokens(knobsToHex(custom)) : null;
+  for (const k of TOKEN_NAMES) {
+    if (tokens) root.style.setProperty(k, tokens[k]);
+    else root.style.removeProperty(k);
+  }
+  root.dataset.theme = name;
+  syncThemeColor();
+  renderThemes();
+}
+
+// Kept on this device; the Android app also switches its launcher icon and notification colour to match.
+function saveTheme(name) {
+  try {
+    localStorage.setItem(THEME_KEY, name);
+    if (name === 'custom') {
+      localStorage.setItem(CUSTOM_KEY, JSON.stringify(custom));
+      localStorage.setItem(TOKENS_KEY, JSON.stringify(themeTokens(knobsToHex(custom))));
+    }
+  } catch {
+    // storage blocked: the theme lasts until the app closes
+  }
+  pushAppearance(name);
+}
+
+function pushAppearance(name) {
+  const accent = accentOf(name);
+  api.setAppearance({ icon: name === 'custom' ? nearestPreset(accent) : name, accent }).catch(() => {});
+}
+
 function renderThemes() {
-  const now = document.documentElement.dataset.theme || 'lime';
+  const now = themeName();
   for (const input of $('#themes').querySelectorAll('input')) {
     input.checked = input.value === now;
     input.parentElement.classList.toggle('on', input.checked);
   }
+  renderCustom();
+}
+
+function renderCustom() {
+  const panel = $('#custom-panel');
+  panel.hidden = themeName() !== 'custom';
+  if (!custom) return;
+  const hex = knobsToHex(custom);
+  const tile = $('#custom-swatch');
+  const tokens = themeTokens(hex);
+  for (const k of TOKEN_NAMES) tile.style.setProperty(k, tokens[k]);
+  if (panel.hidden) return;
+  const { h, v, b } = custom;
+  const L = LIGHT_MIN + (b / 100) * (LIGHT_MAX - LIGHT_MIN);
+  const hues = Array.from({ length: 13 }, (_, i) => oklchToHex(L, (v / 100) * maxChroma(L, i * 30), i * 30));
+  const knobs = [
+    ['#knob-h', h, `linear-gradient(90deg, ${hues.join(', ')})`],
+    ['#knob-v', v, `linear-gradient(90deg, ${oklchToHex(L, 0, h)}, ${oklchToHex(L, maxChroma(L, h), h)})`],
+    ['#knob-b', b, `linear-gradient(90deg, ${[0, 50, 100].map((x) => knobsToHex({ h, v, b: x })).join(', ')})`],
+  ];
+  for (const [sel, value, track] of knobs) {
+    const k = $(sel);
+    k.value = String(value);
+    k.style.setProperty('--track', track);
+    k.style.setProperty('--thumb', hex);
+  }
+  const box = $('#custom-hex');
+  if (document.activeElement !== box) box.value = hex;
 }
 
 function syncThemeColor() {
   const bg = getComputedStyle(document.documentElement).getPropertyValue('--bg').trim();
   $('meta[name="theme-color"]')?.setAttribute('content', bg);
+  if (!native) $('link[rel="icon"]')?.setAttribute('href', `data:image/svg+xml,${encodeURIComponent(iconSvg(accentOf(themeName())))}`);
 }
 
-// Applies at once and is kept on this device; the new colours grow out of the tapped swatch.
+// A tapped swatch: the new colours grow out of it.
 function setTheme(name, from) {
-  const root = document.documentElement;
-  try {
-    localStorage.setItem(THEME_KEY, name);
-  } catch {
-    // storage blocked: the theme lasts until the app closes
+  if (name === 'custom' && !custom) {
+    const { h, v, b } = hexToKnobs(accentOf(themeName()));
+    custom = { h, v, b };
   }
-  const swap = () => {
-    root.dataset.theme = name;
-    syncThemeColor();
-    renderThemes();
-  };
+  saveTheme(name);
+  const root = document.documentElement;
+  const swap = () => paintTheme(name);
   if (!document.startViewTransition || REDUCED.matches) {
     swap();
     return;
@@ -1072,6 +1158,59 @@ function setTheme(name, from) {
   const t = document.startViewTransition(swap);
   t.ready.catch(() => {});
   t.finished.finally(() => root.classList.remove('theme-swap'));
+}
+
+function wireCustom() {
+  let frame = 0;
+  for (const sel of ['#knob-h', '#knob-v', '#knob-b']) {
+    const knob = $(sel);
+    knob.addEventListener('input', () => {
+      custom = { h: Number($('#knob-h').value), v: Number($('#knob-v').value), b: Number($('#knob-b').value) };
+      $('#custom-hint').textContent = CUSTOM_HINT;
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => paintTheme('custom'));
+    });
+    knob.addEventListener('change', () => saveTheme('custom'));
+  }
+  $('#custom-hex').addEventListener('change', () => {
+    const box = $('#custom-hex');
+    const m = box.value.trim().match(/^#?([0-9a-f]{6}|[0-9a-f]{3})$/i);
+    if (!m) {
+      box.value = knobsToHex(custom);
+      $('#custom-hint').textContent = 'Type a colour like #FF7AB6.';
+      return;
+    }
+    const raw = m[1].length === 3 ? m[1].replace(/./g, (c) => c + c) : m[1];
+    const { h, v, b, lightened } = hexToKnobs(`#${raw.toUpperCase()}`);
+    custom = { h, v, b };
+    $('#custom-hint').textContent = lightened ? 'Lightened a little so text stays readable on the dark screen.' : CUSTOM_HINT;
+    paintTheme('custom');
+    box.value = knobsToHex(custom);
+    saveTheme('custom');
+  });
+}
+
+async function checkCrash() {
+  if (!native) return;
+  let text = '';
+  try {
+    ({ text } = await api.lastCrash());
+  } catch {
+    return;
+  }
+  if (!text) return;
+  const box = $('#crash-notice');
+  const share = el('button', '', 'Share report');
+  share.type = 'button';
+  share.addEventListener('click', () => api.shareCrash().catch((e) => toast(errorText(e))));
+  const dismiss = el('button', '', 'Dismiss');
+  dismiss.type = 'button';
+  dismiss.addEventListener('click', () => {
+    box.hidden = true;
+    api.clearCrash().catch(() => {});
+  });
+  box.replaceChildren(el('span', '', 'The app closed unexpectedly last time. Sharing the report helps fix it.'), share, dismiss);
+  box.hidden = false;
 }
 
 function wireSettings() {
@@ -1090,6 +1229,7 @@ function wireSettings() {
     });
   }
   $('#themes').addEventListener('change', (e) => setTheme(e.target.value, e.target.nextElementSibling));
+  wireCustom();
   $('#theatre-link').addEventListener('input', () => {
     const parsed = parseTheatreLink($('#theatre-link').value);
     $('#theatre-link').classList.toggle('bad', !parsed && Boolean($('#theatre-link').value.trim()));
@@ -1137,7 +1277,9 @@ function wireSettings() {
 
 async function boot() {
   document.documentElement.classList.toggle('native', native);
-  syncThemeColor();
+  paintTheme(themeName());
+  pushAppearance(themeName());
+  checkCrash();
   if (!native) {
     $('#demo-banner').hidden = false;
     $('#get-app').href = releasesUrl();

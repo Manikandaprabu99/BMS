@@ -5,9 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="dark">
 <meta name="theme-color" content="#0E1113">
-<meta name="description" content="Pinpop watches one cinema's BookMyShow page and rings like an alarm clock when seats in your price band open.">
+<meta name="description" content="Pulse watches one cinema's BookMyShow page and rings like an alarm clock when seats in your price band open.">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
-<title>Pinpop</title>
+<title>Pulse</title>
 <link rel="icon" href="icons/favicon.svg" type="image/svg+xml">
 <link rel="preload" href="fonts/space-grotesk-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/doto-latin.woff2" as="font" type="font/woff2" crossorigin>
@@ -24,13 +24,15 @@
     <a id="get-app" href="https://github.com/Manikandaprabu99/BMS/releases/latest" target="_blank" rel="noopener">Get the Android app ↗</a>
   </aside>
 
+  <aside class="notice crash-notice" id="crash-notice" role="status" hidden></aside>
+
   <!-- Pick: what the radar should find -->
   <main class="screen pick" id="screen-pick">
     <header class="top">
       <div class="brand">
         <span class="mini-radar" aria-hidden="true"></span>
         <span class="brand-text">
-          <span class="label accent">Pinpop</span>
+          <span class="label accent">Pulse</span>
           <button class="theatre" id="theatre-name" type="button" aria-haspopup="dialog"></button>
         </span>
       </div>
@@ -104,7 +106,7 @@
     <header class="top">
       <div class="brand">
         <span class="brand-text">
-          <span class="label accent">Pinpop</span>
+          <span class="label accent">Pulse</span>
           <span class="theatre static" id="watch-theatre"></span>
         </span>
       </div>
@@ -165,7 +167,7 @@
     <div class="ripples" aria-hidden="true"><i></i><i></i><i></i></div>
     <div class="found-inner">
       <header class="found-top">
-        <span class="label ink">Pinpop</span>
+        <span class="label ink">Pulse</span>
         <span class="alarm-tag">
           <svg class="bell" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 16V11a6 6 0 0112 0v5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 004 0"/></svg>
           <span id="alarm-tag-text">Alarm</span>
@@ -223,9 +225,24 @@
         <div class="themes" id="themes" role="radiogroup" aria-labelledby="theme-label">
           <label class="swatch" data-theme="lime"><input type="radio" name="theme" value="lime"><i aria-hidden="true"></i>Lime</label>
           <label class="swatch" data-theme="mint"><input type="radio" name="theme" value="mint"><i aria-hidden="true"></i>Mint</label>
+          <label class="swatch" data-theme="aqua"><input type="radio" name="theme" value="aqua"><i aria-hidden="true"></i>Aqua</label>
           <label class="swatch" data-theme="sky"><input type="radio" name="theme" value="sky"><i aria-hidden="true"></i>Sky</label>
+          <label class="swatch" data-theme="blue"><input type="radio" name="theme" value="blue"><i aria-hidden="true"></i>Blue</label>
           <label class="swatch" data-theme="violet"><input type="radio" name="theme" value="violet"><i aria-hidden="true"></i>Violet</label>
+          <label class="swatch" data-theme="orchid"><input type="radio" name="theme" value="orchid"><i aria-hidden="true"></i>Orchid</label>
           <label class="swatch" data-theme="rose"><input type="radio" name="theme" value="rose"><i aria-hidden="true"></i>Rose</label>
+          <label class="swatch" data-theme="mono"><input type="radio" name="theme" value="mono"><i aria-hidden="true"></i>Mono</label>
+          <label class="swatch custom" id="custom-swatch"><input type="radio" name="theme" value="custom"><i aria-hidden="true"></i>Custom</label>
+        </div>
+        <div class="custom-panel" id="custom-panel" hidden>
+          <div class="custom-head">
+            <span class="label" id="custom-label">Your colour</span>
+            <input class="text hex" id="custom-hex" type="text" maxlength="7" autocomplete="off" spellcheck="false" aria-labelledby="custom-label">
+          </div>
+          <label class="knob-row"><span>Hue</span><input class="knob" id="knob-h" type="range" min="0" max="359" step="1"></label>
+          <label class="knob-row"><span>Vivid</span><input class="knob" id="knob-v" type="range" min="0" max="100" step="1"></label>
+          <label class="knob-row"><span>Bright</span><input class="knob" id="knob-b" type="range" min="0" max="100" step="1"></label>
+          <p class="hint" id="custom-hint" aria-live="polite">Mix any colour; it always stays readable on the dark screen.</p>
         </div>
       </section>
       <section class="field native-only">
@@ -245,7 +262,7 @@
     <div class="sheet-body">
       <div class="grabber" aria-hidden="true"></div>
       <h2 id="perms-title">Let it ring.</h2>
-      <p class="hint">Pinpop works like an alarm clock. Android needs these on so it can look while the phone sleeps and ring over the lock screen.</p>
+      <p class="hint">Pulse works like an alarm clock. Android needs these on so it can look while the phone sleeps and ring over the lock screen.</p>
       <ul class="checklist" id="perm-checks"></ul>
       <div class="sheet-actions">
         <button class="btn ghost" id="perms-anyway" type="button">Start anyway</button>

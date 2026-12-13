@@ -27,6 +27,7 @@ import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.RejectedExecutionException;
 import org.json.JSONException;
 import org.json.JSONObject;
 
@@ -117,42 +118,54 @@ public class SeatWatchPlugin extends Plugin {
             return;
         }
         String url = store().theatre().url(day);
-        io.execute(() -> {
-            long now = SystemClock.elapsedRealtime();
-            PageCache.Page page = PageCache.get(url);
-            boolean stale = false;
-            if (page == null || !page.fresh(now)) {
-                if (PageCache.pausing(now)) {
-                    stale = true;
-                } else {
-                    try {
-                        String html = BmsClient.fetch(getContext(), url);
-                        page = new PageCache.Page(now, Ist.clock(), BmsParser.parse(html, url, ""));
-                        PageCache.remember(url, page);
-                    } catch (BmsClient.Blocked e) {
-                        PageCache.noteBlocked(now);
-                        stale = true;
-                    } catch (IOException e) {
-                        if (page == null) {
-                            call.reject("Couldn't read the theatre page (" + e.getClass().getSimpleName() + ").", "NETWORK");
-                            return;
-                        }
-                        stale = true;
-                    }
+        try {
+            io.execute(() -> {
+                try {
+                    readTheatre(call, date, url);
+                } catch (Throwable e) { // nothing in a background read may close the app
+                    call.reject("Couldn't read the theatre page (" + e.getClass().getSimpleName() + ").", "NETWORK");
                 }
-                if (page == null) {
-                    call.reject(BLOCKED + BmsClient.refusedHint(), "BLOCKED");
-                    return;
+            });
+        } catch (RejectedExecutionException e) {
+            call.reject("The app is closing.", "UNAVAILABLE");
+        }
+    }
+
+    private void readTheatre(PluginCall call, String date, String url) {
+        long now = SystemClock.elapsedRealtime();
+        PageCache.Page page = PageCache.get(url);
+        boolean stale = false;
+        if (page == null || !page.fresh(now)) {
+            if (PageCache.pausing(now)) {
+                stale = true;
+            } else {
+                try {
+                    String html = BmsClient.fetch(getContext(), url);
+                    page = new PageCache.Page(now, Ist.clock(), BmsParser.parse(html, url, ""));
+                    PageCache.remember(url, page);
+                } catch (BmsClient.Blocked e) {
+                    PageCache.noteBlocked(now);
+                    stale = true;
+                } catch (IOException | RuntimeException e) {
+                    if (page == null) {
+                        call.reject("Couldn't read the theatre page (" + e.getClass().getSimpleName() + ").", "NETWORK");
+                        return;
+                    }
+                    stale = true;
                 }
             }
-            JSObject r = new JSObject();
-            r.put("date", date);
-            r.put("readAt", page.readAt);
-            r.put("stale", stale);
-            r.put("url", url);
-            r.put("movies", Catalog.movies(page.shows, date, Ist.stamp()));
-            call.resolve(r);
-        });
+            if (page == null) {
+                call.reject(BLOCKED + BmsClient.refusedHint(), "BLOCKED");
+                return;
+            }
+        }
+        JSObject r = new JSObject();
+        r.put("date", date);
+        r.put("readAt", page.readAt);
+        r.put("stale", stale);
+        r.put("url", url);
+        r.put("movies", Catalog.movies(page.shows, date, Ist.stamp()));
+        call.resolve(r);
     }
 
     @PluginMethod
@@ -268,18 +281,56 @@ public class SeatWatchPlugin extends Plugin {
     public void openUrl(PluginCall call) {
         String url = call.getString("url", "");
         if (!Links.allowed(url)) {
-            call.reject("That link isn't one Pinpop opens.", "INVALID");
+            call.reject("That link isn't one this app opens.", "INVALID");
             return;
         }
         Activity activity = getActivity();
         if (!(activity instanceof MainActivity)) {
-            call.reject("Pinpop isn't open.", "UNAVAILABLE");
+            call.reject("The app isn't open.", "UNAVAILABLE");
             return;
         }
         activity.runOnUiThread(() -> {
             ((MainActivity) activity).openLink(url);
             call.resolve();
         });
+    }
+
+    @PluginMethod
+    public void setAppearance(PluginCall call) {
+        if (!Appearance.save(getContext(), call.getString("icon"), call.getString("accent"))) {
+            call.reject("Unknown theme.", "INVALID");
+            return;
+        }
+        call.resolve();
+    }
+
+    @PluginMethod
+    public void lastCrash(PluginCall call) {
+        JSObject r = new JSObject();
+        r.put("text", CrashLog.read(getContext()));
+        call.resolve(r);
+    }
+
+    @PluginMethod
+    public void clearCrash(PluginCall call) {
+        CrashLog.clear(getContext());
+        call.resolve();
+    }
+
+    @PluginMethod
+    public void shareCrash(PluginCall call) {
+        Context ctx = getContext();
+        String name = ctx.getString(R.string.app_name);
+        Intent send = new Intent(Intent.ACTION_SEND)
+                .setType("text/plain")
+                .putExtra(Intent.EXTRA_SUBJECT, name + " crash report")
+                .putExtra(Intent.EXTRA_TEXT, CrashLog.read(ctx));
+        try {
+            getActivity().startActivity(Intent.createChooser(send, "Share the crash report"));
+            call.resolve();
+        } catch (ActivityNotFoundException e) {
+            call.reject("No app on this phone can share text.", "UNAVAILABLE");
+        }
     }
 
     private void alarmMode(boolean on) {

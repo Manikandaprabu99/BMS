@@ -27,7 +27,6 @@ public class WatchService extends Service {
     static final String EXTRA_FRESH = "fresh";
     private static final long MAX_BACKOFF_S = 900;
     private static final long RING_MS = 10 * 60_000L;
-    private static final String PAUSED = "Android paused the watch. Open Pinpop to resume it.";
     static volatile boolean alive;
 
     private ScheduledExecutorService loop;
@@ -43,7 +42,7 @@ public class WatchService extends Service {
         try {
             ContextCompat.startForegroundService(ctx, i);
         } catch (RuntimeException e) { // a start from the background that Android refused
-            mark(ctx, "paused", PAUSED);
+            mark(ctx, "paused", paused(ctx));
         }
     }
 
@@ -105,10 +104,11 @@ public class WatchService extends Service {
         super.onCreate();
         alive = true;
         store = WatchStore.of(this);
+        CrashLog.install(this);
         Notifications.channels(this);
         loop = Executors.newSingleThreadScheduledExecutor();
         PowerManager pm = (PowerManager) getSystemService(POWER_SERVICE);
-        wake = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "Pinpop:watch");
+        wake = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "SeatWatch:watch");
         wake.setReferenceCounted(false);
     }
 
@@ -146,7 +146,7 @@ public class WatchService extends Service {
             }
             return true;
         } catch (RuntimeException e) {
-            mark(this, "paused", PAUSED);
+            mark(this, "paused", paused(this));
             return false;
         }
     }
@@ -162,7 +162,7 @@ public class WatchService extends Service {
     private void look() {
         try {
             check();
-        } catch (RuntimeException e) { // one bad look must not end the watch
+        } catch (Throwable e) { // one bad look must not end the watch
             store.log("warn", "Look failed (" + e.getClass().getSimpleName() + ").");
             schedule(store.interval());
         }
@@ -310,5 +310,9 @@ public class WatchService extends Service {
     @Override
     public IBinder onBind(Intent intent) {
         return null;
+    }
+
+    private static String paused(Context ctx) {
+        return "Android paused the watch. Open " + ctx.getString(R.string.app_name) + " to resume it.";
     }
 }

@@ -2,7 +2,7 @@
 
 Two ways to catch ₹50-₹70 seats on BookMyShow:
 
-- **Pinpop, the Android app** (recommended): your phone checks the
+- **Pulse, the Android app** (recommended): your phone checks the
   cinema page itself and rings like an alarm clock, even when it's locked.
   No laptop and no Twilio.
 - **The laptop version**: a Python app that phones you through Twilio. See
@@ -12,12 +12,12 @@ Both only read the public theatre page over plain HTTP. There is no browser
 automation and no auto-booking: when it rings, open BookMyShow and book the
 seat yourself.
 
-## Pinpop (Android app)
+## Pulse (Android app)
 
 ### Install
 
 On your Android phone, open this repo's **Releases** page, download the latest
-`pinpop-vX.Y.Z.apk` and tap it. Android asks once to allow installs from
+`pulse-vX.Y.Z.apk` and tap it. Android asks once to allow installs from
 your browser. A newer release installs over the old one and keeps your
 settings.
 
@@ -42,8 +42,12 @@ on the alarm volume for up to 10 minutes. **Book on BookMyShow** silences it
 and opens the cinema page. If BookMyShow refuses requests, the app says so and
 waits longer between looks.
 
-Settings also has **Theme**: Lime, Mint, Sky, Violet or Rose. The colours change
-at once and stay on that phone.
+Settings also has **Theme**: nine colours (Lime, Mint, Aqua, Sky, Blue, Violet,
+Orchid, Rose, Mono) or **Custom**, where you mix your own with the Hue, Vivid
+and Bright sliders or type a hex code. The colours change at once and stay on
+that phone. The home-screen icon and the notification colour follow the theme;
+the icon changes after you leave the app, and some launchers then move or drop
+the home-screen shortcut, so add it again from the app drawer if it goes.
 
 ### Web demo
 
