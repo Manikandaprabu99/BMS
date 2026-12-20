@@ -198,6 +198,7 @@ export function createDemo() {
     },
     setAppearance: async () => {},
     setBack: async () => {},
+    haptic: async () => {},
     lastCrash: async () => ({ text: '' }),
     clearCrash: async () => {},
     shareCrash: async () => {},

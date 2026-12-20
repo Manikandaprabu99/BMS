@@ -3,21 +3,15 @@ import {
   addDays, dayParts, dayShort, hhmm, istClock, istHm, istToday, minutesOfDay, nameFromSlug,
   parseTheatreLink, rupees, showState, stampEpoch, theatreUrl, tiersOf,
 } from './util.js';
-import {
-  LIGHT_MAX, LIGHT_MIN, PRESETS, hexToKnobs, knobsToHex, maxChroma, nearestPreset, oklchToHex, themeTokens,
-} from './palette.js';
-import { GLYPHS, glyphOf, iconSvg } from './glyph.js';
+import { calm, haptic, initLook, lookStyle, openLook } from './look.js';
 
 const $ = (sel) => document.querySelector(sel);
-const REDUCED = matchMedia('(prefers-reduced-motion: reduce)');
 const SWEEP_MS = 4000;
+const RING = 175.93; // the Seat wave countdown ring's length
 const REPO = 'Manikandaprabu99/BMS';
 const STORE_KEY = 'seat-radar:pick';
-const THEME_KEY = 'pinpop:theme';
-const CUSTOM_KEY = 'pinpop:custom';
-const TOKENS_KEY = 'pinpop:tokens';
-const ICON_KEY = 'pinpop:icon';
-const CUSTOM_HINT = 'Mix any colour; it always stays readable on the dark screen.';
+const CTA = { pulse: 'Start the radar', radar: 'Start the radar', wave: 'Start watching', kinetic: 'Start watching' };
+const PICK_TITLE = { pulse: 'What should the radar find?', radar: 'What should the radar find?', wave: 'Where do you want to sit?' };
 const PLACEHOLDER_TIERS = [{ name: '', price: -1 }, { name: '', price: -1 }, { name: '', price: -1 }];
 const HIT = [
   { transform: 'scale(2.5)', opacity: 1 },
@@ -43,12 +37,15 @@ const state = {
   preview: false,
   alertAt: 0,
   foundShow: null,
+  found: null,
+  waveKey: '',
   drawnLook: null,
   interval: 60,
   browsing: false, // stepped back from a running radar to the pick screen
 };
 let sweepAnim = null;
 let toastTimer = 0;
+let drawnStyle = '';
 
 function el(tag, className, text) {
   const node = document.createElement(tag);
@@ -60,7 +57,7 @@ function el(tag, className, text) {
 function toast(message) {
   const t = $('#toast');
   // An open sheet covers the page, so the toast moves into it to stay visible.
-  const host = document.querySelector('dialog[open]') || $('#app');
+  const host = topSheet() || $('#app');
   if (t.parentElement !== host) {
     host.append(t);
     void t.offsetWidth; // keeps the slide-in after the move
@@ -72,10 +69,11 @@ function toast(message) {
 }
 
 const errorText = (e) => (e && e.message) || 'Something went wrong. Try again.';
+const topSheet = () => [...document.querySelectorAll('dialog[open]')].pop() || null;
 
 // Splits a line into letters that rise in, and optionally keep bobbing.
 function kinetic(node, text, bob = false) {
-  node.classList.toggle('bob', bob && !REDUCED.matches);
+  node.classList.toggle('bob', bob && !calm());
   if (node.dataset.text === text) return;
   node.dataset.text = text;
   node.setAttribute('aria-label', text);
@@ -148,22 +146,28 @@ function buildDays(today) {
 }
 
 function renderDays() {
-  $('#days').replaceChildren(...state.days.map((d, i) => {
-    const b = el('button', i === 0 ? 'day today' : 'day');
-    b.type = 'button';
-    b.setAttribute('aria-pressed', String(d.iso === state.pick.date));
-    b.setAttribute('aria-label', i === 0 ? `Today, ${d.long}` : d.long);
-    b.append(el('span', 'wd', d.wd.toUpperCase()), el('span', 'dt', String(d.dt)));
-    b.addEventListener('click', () => pickDay(d.iso));
-    return b;
-  }));
-  const first = state.days[0];
-  const last = state.days[state.days.length - 1];
-  $('#day-label').textContent = first.mon === last.mon ? `Day · ${first.mon}` : `Day · ${first.mon}–${last.mon}`;
+  const box = $('#days');
+  if (box.children.length !== state.days.length) {
+    box.replaceChildren(...state.days.map((d, i) => {
+      const b = el('button', i === 0 ? 'day today' : 'day');
+      b.type = 'button';
+      b.setAttribute('aria-label', i === 0 ? `Today, ${d.long}` : d.long);
+      b.append(el('span', 'wd', d.wd.toUpperCase()), el('span', 'dt', String(d.dt)));
+      b.addEventListener('click', () => pickDay(d.iso));
+      return b;
+    }));
+    const first = state.days[0];
+    const last = state.days[state.days.length - 1];
+    $('#day-label').textContent = first.mon === last.mon ? `Day · ${first.mon}` : `Day · ${first.mon}–${last.mon}`;
+  }
+  const sel = Math.max(0, state.days.findIndex((d) => d.iso === state.pick.date));
+  [...box.children].forEach((b, i) => b.setAttribute('aria-pressed', String(i === sel)));
+  box.style.setProperty('--sel', sel);
 }
 
 function pickDay(iso) {
   if (state.pick.date === iso) return;
+  haptic('tick');
   state.pick.date = iso;
   savePick();
   renderDays();
@@ -254,7 +258,7 @@ function renderList() {
     items.push(el('li', 'none', c.loading ? 'Reading the theatre page…' : c.error ? 'The movie list is not available right now. Type the name.' : 'No movies listed for this day yet. Type the name.'));
   }
   list.replaceChildren(...items);
-  const open = state.listOpen && items.length > 0;
+  const open = state.listOpen && items.length > 0 && lookStyle() !== 'wave';
   list.hidden = !open;
   $('#combo').classList.toggle('open', open);
   input.setAttribute('aria-expanded', String(open));
@@ -264,6 +268,56 @@ function renderList() {
   } else {
     input.removeAttribute('aria-activedescendant');
   }
+  renderChips();
+}
+
+// Seat wave picks a movie from chips; typing filters them.
+function renderChips() {
+  const box = $('#movie-chips');
+  if (lookStyle() !== 'wave') {
+    if (box.firstChild) box.replaceChildren();
+    return;
+  }
+  const c = catalog();
+  if (c.loading) {
+    box.replaceChildren(...Array.from({ length: 3 }, () => el('span', 'movie-chip skeleton')));
+    return;
+  }
+  const all = movies();
+  if (!all.length) {
+    box.replaceChildren(el('span', 'none', c.error ? 'The movie list is not available right now. Type the name.' : 'No movies listed for this day yet. Type the name.'));
+    return;
+  }
+  const q = $('#movie').value.trim().toLowerCase();
+  const hits = all.filter((m) => m.name.toLowerCase().includes(q));
+  const exact = all.some((m) => m.name.toLowerCase() === q);
+  const now = state.pick.movie.trim().toLowerCase();
+  box.replaceChildren(...(!q || exact || !hits.length ? all : hits).map((m) => {
+    const b = el('button', 'movie-chip', m.name);
+    b.type = 'button';
+    b.setAttribute('aria-pressed', String(m.name.toLowerCase() === now));
+    if (m.languages.length) b.append(el('small', '', m.languages.join(' · ')));
+    b.addEventListener('click', () => {
+      haptic('tick');
+      choose({ name: m.name });
+    });
+    return b;
+  }));
+}
+
+function renderPickTitle() {
+  const style = lookStyle();
+  const node = $('#pick-title');
+  if (style !== 'kinetic') {
+    node.style.removeProperty('--len');
+    kinetic(node, PICK_TITLE[style] || PICK_TITLE.pulse);
+    return;
+  }
+  // Kinetic: the movie itself, as large as its longest word allows
+  const name = currentMovie()?.name || state.pick.movie.trim() || 'Pick a movie';
+  const longest = Math.max(...name.split(/\s+/).map((w) => w.length));
+  node.style.setProperty('--len', String(Math.max(6, longest, Math.ceil(name.length / 2))));
+  kinetic(node, name, true);
 }
 
 function setMovie(name) {
@@ -284,6 +338,7 @@ function choose(o) {
   state.active = -1;
   setMovie(o.name);
   renderList();
+  renderPickTitle();
 }
 
 function renderLangs() {
@@ -312,12 +367,13 @@ function pickShows() {
   return m.shows.filter((s) => !lang || s.language.toLowerCase() === lang);
 }
 
-// The seat map: one block of rows per price tier, cheapest nearest the screen.
-function buildSeatmap(box, tiers, lit) {
+// The seat map: one block of rows per price tier, cheapest nearest the screen. kind(tier) gives its classes.
+function buildSeatmap(box, tiers, kind) {
   const rowsPer = tiers.length <= 2 ? 3 : tiers.length === 3 ? 2 : 1;
   let r = 0;
   box.replaceChildren(...tiers.slice(0, 7).map((t) => {
-    const group = el('div', lit(t) ? 'tier lit' : 'tier');
+    const k = kind(t);
+    const group = el('div', k ? `tier ${k}` : 'tier');
     group.dataset.price = String(t.price);
     for (let k = 0; k < rowsPer; k += 1, r += 1) {
       const row = el('div', 'seat-row');
@@ -346,11 +402,16 @@ function renderSeatmap() {
   for (const id of ['#min', '#max']) $(id).max = String(state.priceTop);
   const box = $('#seatmap');
   box.classList.toggle('placeholder', !tiers.length);
-  buildSeatmap(box, tiers.length ? tiers : PLACEHOLDER_TIERS, (t) => inBand(t.price));
+  buildSeatmap(box, tiers.length ? tiers : PLACEHOLDER_TIERS, (t) => (inBand(t.price) ? 'lit band' : ''));
   renderBand();
 }
 
 const inBand = (price) => price >= state.pick.min && price <= state.pick.max;
+// Seats of a show: open in the band, open outside it, or sold
+const seatKind = (min, max) => (c) => {
+  const band = c.price >= min && c.price <= max;
+  return `${c.available ? (band ? 'lit' : 'free') : 'sold'}${band ? ' band' : ''}`;
+};
 
 function renderBand() {
   const { min, max } = state.pick;
@@ -370,7 +431,11 @@ function renderBand() {
     i.style.left = `${Math.min(100, (t.price / top) * 100)}%`;
     return i;
   }));
-  for (const g of $('#seatmap').children) g.classList.toggle('lit', inBand(Number(g.dataset.price)));
+  for (const g of $('#seatmap').children) {
+    const on = inBand(Number(g.dataset.price));
+    g.classList.toggle('lit', on);
+    g.classList.toggle('band', on);
+  }
   $('#legend').replaceChildren(...tiers.map((t) => {
     const s = el('span', inBand(t.price) ? 'lit' : '');
     s.append(el('i'), `${t.name} ${rupees(t.price)}`);
@@ -431,7 +496,7 @@ function renderTheatre() {
 
 function renderCta() {
   const running = state.browsing && Boolean(state.status?.running);
-  $('#start-text').textContent = running ? 'Watch this instead' : 'Start the radar';
+  $('#start-text').textContent = running ? 'Watch this instead' : CTA[lookStyle()];
   $('#cta-note').textContent = running
     ? 'Replaces the radar that’s on now'
     : native
@@ -464,6 +529,7 @@ async function start() {
     toast('Type or pick a movie first.');
     return;
   }
+  haptic('click');
   if (native) {
     try {
       state.perms = await api.permissions();
@@ -511,6 +577,7 @@ function wirePick() {
     state.listOpen = false;
     state.active = -1;
     renderList();
+    renderPickTitle();
   }, 120));
   input.addEventListener('keydown', (e) => {
     const n = state.options.length;
@@ -566,6 +633,7 @@ function wirePick() {
   $('#radar-on').addEventListener('click', () => go('watch'));
   $('#theatre-name').addEventListener('click', openSettings);
   $('#open-settings').addEventListener('click', openSettings);
+  $('#open-look').addEventListener('click', openLook);
 }
 
 /* ---------------- screens ---------------- */
@@ -586,7 +654,7 @@ function go(screen, animate = true) {
       renderWatch(null, true);
     }
   };
-  if (animate && screen !== 'found' && document.startViewTransition && !REDUCED.matches) {
+  if (animate && screen !== 'found' && document.startViewTransition && !calm()) {
     document.startViewTransition(swap).ready.catch(() => {});
   } else {
     swap();
@@ -606,7 +674,7 @@ function syncBack() {
 }
 
 function onBack() {
-  const sheet = document.querySelector('dialog[open]');
+  const sheet = topSheet();
   if (sheet) {
     sheet.close();
   } else if (!$('#movie-list').hidden) {
@@ -636,7 +704,7 @@ function wireBack() {
 /* ---------------- watch ---------------- */
 
 function syncSweep() {
-  if (REDUCED.matches) {
+  if (calm() || !['pulse', 'radar'].includes(lookStyle())) {
     sweepAnim?.cancel();
     sweepAnim = null;
     return;
@@ -748,8 +816,60 @@ function headlineFor(s) {
     case 'paused': return 'Paused.';
     case 'ended': return 'Day’s over.';
     case 'stopped': return 'Stopped.';
-    default: return (s.shows || []).length ? 'Nothing yet.' : 'Not open yet.';
+    default:
+      if (lookStyle() === 'wave' && s.running) return waitingFor(s);
+      return (s.shows || []).length ? 'Nothing yet.' : 'Not open yet.';
   }
+}
+
+function waitingFor(s) {
+  const w = s.watch;
+  const names = [...new Set((s.shows || []).flatMap((sh) => sh.categories)
+    .filter((c) => c.price >= w.min && c.price <= w.max).map((c) => c.name))];
+  return names.length ? `Waiting for ${names.slice(0, 2).join(' & ')} seats` : `Waiting for ${rupees(w.min)}–${rupees(w.max)} seats`;
+}
+
+// Seat wave: a tab per show, and the seat map of the chosen one.
+function renderWave(s) {
+  if (lookStyle() !== 'wave') return;
+  const w = s.watch;
+  const shows = s.shows || [];
+  if (!shows.some((sh) => sh.stamp === state.waveKey)) {
+    const open = shows.find((sh) => showState(sh.categories, w.min, w.max, false) === 'open');
+    state.waveKey = (open || shows[0])?.stamp || '';
+  }
+  $('#tabs').replaceChildren(...(shows.length ? shows.map((sh) => {
+    const b = el('button', `tab ${showState(sh.categories, w.min, w.max, false)}`);
+    b.type = 'button';
+    b.setAttribute('aria-pressed', String(sh.stamp === state.waveKey));
+    b.append(el('b', '', sh.time.replace(/^0/, '')), el('small', '', rowWords(sh, w.min, w.max)[1]));
+    b.addEventListener('click', () => {
+      if (state.waveKey === sh.stamp) return;
+      haptic('tick');
+      state.waveKey = sh.stamp;
+      for (const t of $('#tabs').children) t.setAttribute('aria-pressed', String(t === b));
+      renderWaveMap(state.status);
+    });
+    return b;
+  }) : [el('span', 'tab-none', s.lastCheck ? `No bookable shows on ${dayShort(w.date)} yet.` : 'First look on its way…')]));
+  renderWaveMap(s);
+}
+
+function renderWaveMap(s) {
+  const w = s.watch;
+  const sh = (s.shows || []).find((x) => x.stamp === state.waveKey);
+  const map = $('#watchmap');
+  map.classList.toggle('placeholder', !sh);
+  if (!sh) {
+    buildSeatmap(map, PLACEHOLDER_TIERS, () => '');
+    $('#map-status').textContent = s.lastCheck ? 'The radar keeps looking' : 'Looking…';
+    map.setAttribute('aria-label', 'Seat map. No show to draw yet.');
+    return;
+  }
+  const tiers = [...sh.categories].sort((a, b) => a.price - b.price);
+  buildSeatmap(map, tiers, seatKind(w.min, w.max));
+  $('#map-status').textContent = `${sh.time.replace(/^0/, '')} · ${rowWords(sh, w.min, w.max)[0]}`;
+  map.setAttribute('aria-label', `Seats for the ${sh.time} show: ${tiers.map((c) => `${c.name} ${rupees(c.price)} ${c.available ? 'open' : 'sold out'}`).join('; ')}.`);
 }
 
 function liveFor(s) {
@@ -792,7 +912,7 @@ function renderLog(entries) {
 }
 
 function pulse() {
-  if (REDUCED.matches) return;
+  if (calm()) return;
   $('#ping').animate([{ transform: 'scale(.08)', opacity: 0.95 }, { transform: 'scale(1)', opacity: 0 }], { duration: 1500, easing: 'cubic-bezier(.2,.8,.2,1)' });
   const rows = $('#rows');
   rows.classList.remove('scan');
@@ -811,11 +931,13 @@ function renderWatch(prev, force = false) {
   $('#radar').classList.toggle('warn', live.cls === 'warn');
   $('#radar').classList.toggle('off', live.cls === 'off');
   $('#screen-watch').classList.toggle('warn', live.cls === 'warn');
+  $('#screen-watch').classList.toggle('off', live.cls === 'off');
 
   const looking = s.state === 'checking' || s.state === 'starting';
   if (!looking || !s.lastCheck || !$('#headline').dataset.text) kinetic($('#headline'), headlineFor(s), s.running && !looking);
   $('#watch-meta').textContent = [w.movie, w.language, dayShort(w.date), `${rupees(w.min)}–${rupees(w.max)}`].filter(Boolean).join(' · ');
   $('#looks').textContent = `Look ${s.checks || 0}`;
+  $('#ring-looks').textContent = [`Look ${s.checks || 0}`, s.readAt ? `read ${s.readAt}` : ''].filter(Boolean).join(' · ');
   $('#read-at').textContent = s.readAt ? `Read ${s.readAt} IST` : '';
   renderWatchNotice(s);
 
@@ -824,6 +946,7 @@ function renderWatch(prev, force = false) {
     state.drawnLook = look;
     renderRows(s);
     renderBlips(s);
+    renderWave(s);
   }
   if (s.state === 'checking' && prev && prev.state !== 'checking') pulse();
   renderLog(s.log || []);
@@ -832,38 +955,42 @@ function renderWatch(prev, force = false) {
 }
 
 function setCount(text) {
-  const node = $('#count');
-  if (node.dataset.v === text) return;
-  const prev = node.dataset.v || '';
-  node.dataset.v = text;
-  node.replaceChildren(...[...text].map((ch, i) => {
-    const d = el('span', 'dg', ch);
-    if (prev.length === text.length && prev[i] !== ch && !REDUCED.matches) d.classList.add('roll');
-    return d;
-  }));
+  for (const node of document.querySelectorAll('[data-count]')) {
+    if (node.dataset.v === text) continue;
+    const prev = node.dataset.v || '';
+    node.dataset.v = text;
+    node.replaceChildren(...[...text].map((ch, i) => {
+      const d = el('span', ch === ':' ? 'dg colon' : 'dg', ch);
+      if (prev.length === text.length && prev[i] !== ch && !calm()) d.classList.add('roll');
+      return d;
+    }));
+  }
 }
 
 function tick() {
   const s = state.status;
   if (state.screen !== 'watch' || !s) return;
-  const bar = $('#bar');
+  let done = 0;
+  let mode = 'next';
   if (s.running && (s.state === 'checking' || s.state === 'starting')) {
     setCount('··');
-    $('#count-label').textContent = 'Looking';
-    bar.style.transform = 'scaleX(1)';
-    return;
-  }
-  if (!s.running || !state.nextCheck) {
+    mode = 'looking';
+    done = 1;
+  } else if (!s.running || !state.nextCheck) {
     setCount('-:--');
-    $('#count-label').textContent = s.running ? 'Next look' : 'Off';
-    bar.style.transform = 'scaleX(0)';
-    return;
+    if (!s.running) mode = 'off';
+  } else {
+    const left = Math.max(0, state.nextCheck - Date.now());
+    const sec = Math.ceil(left / 1000);
+    setCount(`${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`);
+    done = Math.min(1, Math.max(0, 1 - left / state.nextTotal));
   }
-  const left = Math.max(0, state.nextCheck - Date.now());
-  const sec = Math.ceil(left / 1000);
-  setCount(`${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`);
-  $('#count-label').textContent = 'Next look';
-  bar.style.transform = `scaleX(${Math.min(1, Math.max(0, 1 - left / state.nextTotal))})`;
+  for (const bar of document.querySelectorAll('[data-bar]')) bar.style.transform = `scaleX(${done})`;
+  $('#ring-fg').style.strokeDashoffset = String(RING * (1 - done));
+  const looks = `Look ${s.checks || 0}`;
+  $('#count-label').textContent = { next: 'Next look', looking: 'Looking', off: 'Off' }[mode];
+  $('#ring-label').textContent = { next: 'Next look at BookMyShow', looking: 'Looking at BookMyShow…', off: 'Not watching' }[mode];
+  $('#k-label').textContent = { next: `Until the next look · ${looks}`, looking: `Looking now · ${looks}`, off: `Off · ${looks}` }[mode];
 }
 
 function wireWatch() {
@@ -896,20 +1023,10 @@ function sampleShow(s) {
 }
 
 function showFound(alert, watch, preview) {
-  const sh = alert.show;
   state.preview = preview;
-  state.foundShow = sh;
-  $('#found-time').textContent = hhmm(sh.stamp);
-  $('#found-what').textContent = [dayShort(sh.date), sh.movie, sh.language].filter(Boolean).join(' · ');
-  $('#found-tier').textContent = [`${sh.tier} ${rupees(sh.price)}`, sh.screen].filter(Boolean).join(' · ');
-  const mins = Math.round((stampEpoch(sh.stamp) - Date.now()) / 60000);
-  const meta = [preview ? 'Test alarm · not real seats' : `Found ${istClock(alert.at)}`];
-  if (mins > 0) meta.push(mins < 120 ? `${mins} min to showtime` : `${Math.floor(mins / 60)} h ${mins % 60} min to showtime`);
-  if (alert.count > 1) meta.push(`+${alert.count - 1} more ${alert.count === 2 ? 'show' : 'shows'} open`);
-  $('#found-meta').textContent = meta.join(' · ');
-  $('#alarm-tag-text').textContent = preview ? 'Test' : 'Alarm';
-  const tiers = [...sh.categories].sort((a, b) => a.price - b.price);
-  buildSeatmap($('#pop'), tiers, (t) => t.available && t.price >= watch.min && t.price <= watch.max);
+  state.foundShow = alert.show;
+  state.found = { alert, watch };
+  renderFound();
 
   const found = $('#screen-found');
   const r = state.screen === 'watch' ? $('#radar').getBoundingClientRect() : null;
@@ -917,6 +1034,43 @@ function showFound(alert, watch, preview) {
   found.style.setProperty('--fy', r ? `${r.top + r.height / 2}px` : '30%');
   go('found', false);
   $('#book').focus({ preventScroll: true });
+}
+
+function renderFound() {
+  const { alert, watch } = state.found;
+  const sh = alert.show;
+  const style = lookStyle();
+  const time = sh.time.replace(/^0/, '');
+  const generic = !sh.tier || /^seats?$/i.test(sh.tier);
+  const title = style === 'radar' ? ['Seats just opened.']
+    : style === 'wave' ? [generic ? 'Seats just opened' : `${sh.tier} seats just opened`]
+      : ['Seats.', 'Now.'];
+  $('#found-title').replaceChildren(...title.flatMap((t, i) => (i ? [' ', el('span', '', t)] : [el('span', '', t)])));
+  $('#found-sub').textContent = [sh.movie, sh.language, `${dayShort(sh.date)}, ${time}`].filter(Boolean).join(' · ');
+  $('#lock-label').textContent = `LOCKED · ${hhmm(sh.stamp)}`;
+  $('#found-time').textContent = hhmm(sh.stamp);
+  $('#found-what').textContent = [dayShort(sh.date), sh.movie, sh.language].filter(Boolean).join(' · ');
+  $('#found-tier').textContent = [`${sh.tier} ${rupees(sh.price)}`, sh.screen].filter(Boolean).join(' · ');
+  const mins = Math.round((stampEpoch(sh.stamp) - Date.now()) / 60000);
+  const meta = [state.preview ? 'Test alarm · not real seats' : `Found ${istClock(alert.at)}`];
+  if (mins > 0) meta.push(mins < 120 ? `${mins} min to showtime` : `${Math.floor(mins / 60)} h ${mins % 60} min to showtime`);
+  if (alert.count > 1) meta.push(`+${alert.count - 1} more ${alert.count === 2 ? 'show' : 'shows'} open`);
+  $('#found-meta').textContent = meta.join(' · ');
+  $('#alarm-tag-text').textContent = state.preview ? 'Test' : style === 'pulse' || style === 'kinetic' ? 'Alarm' : 'Ringing';
+  const day = dayParts(sh.date);
+  const stats = style === 'wave'
+    ? [['Price', `${rupees(sh.price)} each`], ['Seats', sh.tier || 'Open'], ['Show', time]]
+    : [['Show', time], ['Day', `${day.wd} ${day.dt}`], ['Price', rupees(sh.price), true], ['Seats', sh.tier || 'Open', true]];
+  $('#found-stats').replaceChildren(...stats.map(([k, v, hot], i) => {
+    const d = el('div', hot ? 'stat hot' : 'stat');
+    d.style.setProperty('--i', i);
+    d.append(el('dt', '', k), el('dd', '', v));
+    return d;
+  }));
+  // The alarm's own tier lights up too, so a test alarm on any show still shows where the seats are
+  const tiers = [...sh.categories].sort((a, b) => a.price - b.price);
+  const kind = seatKind(watch.min, watch.max);
+  buildSeatmap($('#pop'), tiers, (c) => (c.name === sh.tier && c.price === sh.price ? 'lit band' : kind(c)));
 }
 
 async function testAlarm() {
@@ -1090,10 +1244,9 @@ function openSettings() {
   $('#theatre-parsed').textContent = `${cityName(t.city)} · ${t.code}`;
   settingsInterval = state.interval;
   renderIntervals();
-  renderThemes();
   const version = state.config.version ? `Pulse ${state.config.version}. ` : '';
   const about = $('#about');
-  about.replaceChildren(`${version}Reads one cinema's public BookMyShow page; it never logs in, books or pays. Fonts: Space Grotesk and Doto (SIL Open Font License). `);
+  about.replaceChildren(`${version}Reads one cinema's public BookMyShow page; it never logs in, books or pays. Fonts: Space Grotesk, Manrope, Inter Tight, JetBrains Mono and Doto (SIL Open Font License). `);
   const link = el('a', '', native ? 'Check for a newer version' : 'Get the Android app');
   link.href = releasesUrl();
   link.target = '_blank';
@@ -1114,212 +1267,6 @@ function renderIntervals() {
   $('#interval-hint').textContent = settingsInterval < 30
     ? 'Looking this often uses more battery and data, and BookMyShow is quicker to refuse. If it does, the radar waits longer by itself.'
     : 'Longer gaps are gentler on BookMyShow and on your battery.';
-}
-
-const TOKEN_NAMES = Object.keys(themeTokens(PRESETS.lime));
-let custom = loadCustom();
-
-function loadCustom() {
-  try {
-    const k = JSON.parse(localStorage.getItem(CUSTOM_KEY) || 'null');
-    if (k && [k.h, k.v, k.b].every(Number.isFinite)) return { h: k.h, v: k.v, b: k.b };
-  } catch {
-    // unreadable: Custom starts from the colour in use
-  }
-  return null;
-}
-
-function themeName() {
-  const t = document.documentElement.dataset.theme;
-  if (t === 'custom') return custom ? t : 'lime';
-  return PRESETS[t] ? t : 'lime';
-}
-
-function accentOf(name) {
-  return name === 'custom' ? knobsToHex(custom) : PRESETS[name];
-}
-
-function paintTheme(name) {
-  const root = document.documentElement;
-  const tokens = name === 'custom' ? themeTokens(knobsToHex(custom)) : null;
-  for (const k of TOKEN_NAMES) {
-    if (tokens) root.style.setProperty(k, tokens[k]);
-    else root.style.removeProperty(k);
-  }
-  root.dataset.theme = name;
-  syncThemeColor();
-  renderThemes();
-}
-
-// Kept on this device; the Android app also switches its launcher icon and notification colour to match.
-function saveTheme(name) {
-  try {
-    localStorage.setItem(THEME_KEY, name);
-    if (name === 'custom') {
-      localStorage.setItem(CUSTOM_KEY, JSON.stringify(custom));
-      localStorage.setItem(TOKENS_KEY, JSON.stringify(themeTokens(knobsToHex(custom))));
-    }
-  } catch {
-    // storage blocked: the theme lasts until the app closes
-  }
-  pushAppearance(name);
-}
-
-function pushAppearance(name) {
-  const accent = accentOf(name);
-  api.setAppearance({ icon: name === 'custom' ? nearestPreset(accent) : name, accent, design }).catch(() => {});
-}
-
-function renderThemes() {
-  const now = themeName();
-  for (const input of $('#themes').querySelectorAll('input')) {
-    input.checked = input.value === now;
-    input.parentElement.classList.toggle('on', input.checked);
-  }
-  renderCustom();
-  renderIcons();
-}
-
-let design = loadDesign();
-
-function loadDesign() {
-  try {
-    return glyphOf(localStorage.getItem(ICON_KEY));
-  } catch {
-    return glyphOf(null); // storage blocked: the default icon
-  }
-}
-
-function buildIcons() {
-  $('#icons').replaceChildren(...Object.entries(GLYPHS).map(([id, g]) => {
-    const tile = el('label', 'icon-pick');
-    tile.title = g.name;
-    const input = el('input');
-    input.type = 'radio';
-    input.name = 'icon';
-    input.value = id;
-    input.setAttribute('aria-label', g.name);
-    tile.append(input, el('span', 'icon-art'));
-    return tile;
-  }));
-}
-
-// The icon tiles wear the theme colour, as the launcher icon does.
-function renderIcons() {
-  const accent = accentOf(themeName());
-  for (const tile of $('#icons').children) {
-    const input = tile.firstElementChild;
-    const art = tile.lastElementChild;
-    input.checked = input.value === design;
-    tile.classList.toggle('on', input.checked);
-    if (art.dataset.accent !== accent) {
-      art.dataset.accent = accent;
-      art.innerHTML = iconSvg(accent, input.value);
-    }
-  }
-  $('#icon-hint').textContent = `${GLYPHS[design].name}. ${native
-    ? 'Takes the theme colour. Android swaps the home-screen icon when you leave the app; some launchers move the shortcut.'
-    : 'Takes the theme colour. The Android app shows it on the home screen; here it is the tab icon.'}`;
-}
-
-function setDesign(id) {
-  design = glyphOf(id);
-  try {
-    localStorage.setItem(ICON_KEY, design);
-  } catch {
-    // storage blocked: the icon lasts until the app closes
-  }
-  pushAppearance(themeName());
-  syncThemeColor();
-  renderIcons();
-}
-
-function renderCustom() {
-  const panel = $('#custom-panel');
-  panel.hidden = themeName() !== 'custom';
-  if (!custom) return;
-  const hex = knobsToHex(custom);
-  const tile = $('#custom-swatch');
-  const tokens = themeTokens(hex);
-  for (const k of TOKEN_NAMES) tile.style.setProperty(k, tokens[k]);
-  if (panel.hidden) return;
-  const { h, v, b } = custom;
-  const L = LIGHT_MIN + (b / 100) * (LIGHT_MAX - LIGHT_MIN);
-  const hues = Array.from({ length: 13 }, (_, i) => oklchToHex(L, (v / 100) * maxChroma(L, i * 30), i * 30));
-  const knobs = [
-    ['#knob-h', h, `linear-gradient(90deg, ${hues.join(', ')})`],
-    ['#knob-v', v, `linear-gradient(90deg, ${oklchToHex(L, 0, h)}, ${oklchToHex(L, maxChroma(L, h), h)})`],
-    ['#knob-b', b, `linear-gradient(90deg, ${[0, 50, 100].map((x) => knobsToHex({ h, v, b: x })).join(', ')})`],
-  ];
-  for (const [sel, value, track] of knobs) {
-    const k = $(sel);
-    k.value = String(value);
-    k.style.setProperty('--track', track);
-    k.style.setProperty('--thumb', hex);
-  }
-  const box = $('#custom-hex');
-  if (document.activeElement !== box) box.value = hex;
-}
-
-function syncThemeColor() {
-  const bg = getComputedStyle(document.documentElement).getPropertyValue('--bg').trim();
-  $('meta[name="theme-color"]')?.setAttribute('content', bg);
-  if (!native) $('link[rel="icon"]')?.setAttribute('href', `data:image/svg+xml,${encodeURIComponent(iconSvg(accentOf(themeName()), design))}`);
-}
-
-// A tapped swatch: the new colours grow out of it.
-function setTheme(name, from) {
-  if (name === 'custom' && !custom) {
-    const { h, v, b } = hexToKnobs(accentOf(themeName()));
-    custom = { h, v, b };
-  }
-  saveTheme(name);
-  const root = document.documentElement;
-  const swap = () => paintTheme(name);
-  if (!document.startViewTransition || REDUCED.matches) {
-    swap();
-    return;
-  }
-  const r = from.getBoundingClientRect();
-  const x = r.left + r.width / 2;
-  const y = r.top + r.height / 2;
-  root.style.setProperty('--tx', `${x}px`);
-  root.style.setProperty('--ty', `${y}px`);
-  root.style.setProperty('--tr', `${Math.ceil(Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y)))}px`);
-  root.classList.add('theme-swap');
-  const t = document.startViewTransition(swap);
-  t.ready.catch(() => {});
-  t.finished.finally(() => root.classList.remove('theme-swap'));
-}
-
-function wireCustom() {
-  let frame = 0;
-  for (const sel of ['#knob-h', '#knob-v', '#knob-b']) {
-    const knob = $(sel);
-    knob.addEventListener('input', () => {
-      custom = { h: Number($('#knob-h').value), v: Number($('#knob-v').value), b: Number($('#knob-b').value) };
-      $('#custom-hint').textContent = CUSTOM_HINT;
-      cancelAnimationFrame(frame);
-      frame = requestAnimationFrame(() => paintTheme('custom'));
-    });
-    knob.addEventListener('change', () => saveTheme('custom'));
-  }
-  $('#custom-hex').addEventListener('change', () => {
-    const box = $('#custom-hex');
-    const m = box.value.trim().match(/^#?([0-9a-f]{6}|[0-9a-f]{3})$/i);
-    if (!m) {
-      box.value = knobsToHex(custom);
-      $('#custom-hint').textContent = 'Type a colour like #FF7AB6.';
-      return;
-    }
-    const raw = m[1].length === 3 ? m[1].replace(/./g, (c) => c + c) : m[1];
-    const { h, v, b, lightened } = hexToKnobs(`#${raw.toUpperCase()}`);
-    custom = { h, v, b };
-    $('#custom-hint').textContent = lightened ? 'Lightened a little so text stays readable on the dark screen.' : CUSTOM_HINT;
-    paintTheme('custom');
-    box.value = knobsToHex(custom);
-    saveTheme('custom');
-  });
 }
 
 async function checkCrash() {
@@ -1360,11 +1307,7 @@ function wireSettings() {
       renderIntervals();
     });
   }
-  $('#themes').addEventListener('change', (e) => setTheme(e.target.value, e.target.nextElementSibling));
-  wireCustom();
-  buildIcons();
-  renderIcons();
-  $('#icons').addEventListener('change', (e) => setDesign(e.target.value));
+  $('#open-look-2').addEventListener('click', openLook);
   $('#theatre-link').addEventListener('input', () => {
     const parsed = parseTheatreLink($('#theatre-link').value);
     $('#theatre-link').classList.toggle('bad', !parsed && Boolean($('#theatre-link').value.trim()));
@@ -1412,14 +1355,12 @@ function wireSettings() {
 
 async function boot() {
   document.documentElement.classList.toggle('native', native);
-  paintTheme(themeName());
-  pushAppearance(themeName());
+  initLook(onLook);
   checkCrash();
   if (!native) {
     $('#demo-banner').hidden = false;
     $('#get-app').href = releasesUrl();
   }
-  kinetic($('#pick-title'), 'What should the radar find?');
   try {
     state.config = await api.config();
   } catch {
@@ -1429,6 +1370,7 @@ async function boot() {
   buildDays(state.config.today || istToday());
   restorePick();
   renderDays();
+  renderPickTitle();
   renderTheatre();
   wirePick();
   wireWatch();
@@ -1451,14 +1393,24 @@ async function boot() {
   }
   loadCatalog(state.pick.date);
   setInterval(tick, 250);
-  REDUCED.addEventListener?.('change', () => {
-    sweepAnim?.cancel();
-    sweepAnim = null;
-    if (state.screen === 'watch') {
-      syncSweep();
-      renderWatch(null, true);
-    }
-  });
+  drawnStyle = `${lookStyle()}:${calm()}`;
+}
+
+// After each repaint of the look; only a new style or motion setting changes what is drawn.
+function onLook(style) {
+  const key = `${style}:${calm()}`;
+  if (!state.config || key === drawnStyle) return;
+  drawnStyle = key;
+  renderPickTitle();
+  renderList();
+  renderCta();
+  sweepAnim?.cancel();
+  sweepAnim = null;
+  if (state.screen === 'watch') {
+    syncSweep();
+    renderWatch(null, true);
+  }
+  if (state.screen === 'found' && state.found) renderFound();
 }
 
 boot();

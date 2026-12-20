@@ -3,8 +3,8 @@ import { existsSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { DEFAULT_GLYPH, GLYPHS } from '../web/js/glyph.js';
 import {
-  LIGHT_MAX, LIGHT_MIN, PRESETS, hexToKnobs, hexToOklch, hexToRgb, knobsToHex, maxChroma, nearestPreset,
-  oklchToHex, rgbToHex, themeTokens,
+  ICON_COLORS, LIGHT_MAX, LIGHT_MIN, PRESETS, SIGNATURES, STYLES, hexToKnobs, hexToOklch, hexToRgb, knobsToHex,
+  lookTokens, maxChroma, nearestPreset, oklchToHex, rgbToHex, themeTokens,
 } from '../web/js/palette.js';
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
@@ -94,17 +94,69 @@ test('dark colours are lightened, not refused', () => {
 test('custom colours pick the closest launcher icon', () => {
   for (const name of Object.keys(PRESETS)) assert.equal(nearestPreset(PRESETS[name]), name);
   assert.equal(nearestPreset('#9A9A9A'), 'mono');
-  assert.equal(nearestPreset('#FF0000'), 'rose');
+  assert.equal(nearestPreset('#FF0000'), 'coral');
   assert.equal(nearestPreset('#00FF00'), 'lime');
 });
 
-test('presets and icon designs match the stylesheet, picker, launcher entries and Android code', () => {
-  const names = Object.keys(PRESETS);
-  const designs = Object.keys(GLYPHS);
+const LOOKS = STYLES.flatMap((style) => ['dark', 'light'].flatMap((mode) => [
+  { style, mode, color: 'own', t: lookTokens(style, mode, SIGNATURES[style].accent, true) },
+  ...Object.entries(PRESETS).map(([color, hex]) => ({ style, mode, color, t: lookTokens(style, mode, hex) })),
+]));
+
+test('every style, mode and colour stays readable', () => {
+  const pairs = [
+    ['--accent', '--bg'], ['--accent', '--bg-2'], ['--on-accent', '--accent'], ['--fg', '--bg'], ['--fg', '--bg-2'],
+    ['--muted', '--bg'], ['--muted', '--bg-2'], ['--warn-fg', '--bg'], ['--on-alarm', '--alarm'], ['--alarm-btn-fg', '--on-alarm'],
+  ];
+  for (const { style, mode, color, t } of LOOKS) {
+    for (const [a, b] of pairs) {
+      assert.ok(contrast(t[a], t[b]) >= 4.5, `${style} ${mode} ${color}: ${a} ${t[a]} on ${b} ${t[b]}`);
+    }
+  }
+});
+
+test('each look has the same complete token set, and the stylesheet defaults all of it', () => {
   const css = read('web/css/app.css');
-  for (const name of names.filter((n) => n !== 'lime')) assert.ok(css.includes(`[data-theme="${name}"]`), name);
+  const keys = Object.keys(LOOKS[0].t).sort();
+  for (const { style, mode, color, t } of LOOKS) {
+    assert.deepEqual(Object.keys(t).sort(), keys, `${style} ${mode} ${color}`);
+    for (const [name, value] of Object.entries(t)) {
+      assert.match(value, name.endsWith('-rgb') ? /^\d{1,3} \d{1,3} \d{1,3}$/ : HEX, `${style} ${mode} ${color} ${name}`);
+    }
+  }
+  const pulse = lookTokens('pulse', 'dark', SIGNATURES.pulse.accent, true);
+  for (const name of keys) assert.ok(css.includes(`  ${name}: ${pulse[name]};`), `app.css :root ${name}`);
+});
+
+test('a style shows its signature colour exactly in its own mode', () => {
+  for (const style of STYLES) {
+    const { accent, mode, icon } = SIGNATURES[style];
+    assert.equal(lookTokens(style, mode, accent, true)['--accent'], accent, style);
+    assert.ok(Object.hasOwn(ICON_COLORS, icon), `${style} icon ${icon}`);
+  }
+  assert.deepEqual(STYLES, ['pulse', 'radar', 'wave', 'kinetic']);
+  const looks = read('web/css/looks.css');
+  for (const style of STYLES.slice(1)) assert.ok(looks.includes(`[data-style="${style}"]`), style);
+});
+
+test('every element the scripts look up is on the page', () => {
+  const html = read('web/index.html');
+  const ids = new Set([...html.matchAll(/\sid="([^"]+)"/g)].map((m) => m[1]));
+  for (const file of ['web/js/app.js', 'web/js/look.js']) {
+    for (const [, id] of read(file).matchAll(/\$\(['`]#([a-z0-9-]+)['`]\)/g)) assert.ok(ids.has(id), `${file}: #${id}`);
+  }
+  const modes = [...html.matchAll(/data-mode="([a-z]+)"/g)].map((m) => m[1]);
+  assert.deepEqual(modes, ['auto', 'dark', 'light', 'system']);
+  const motion = [...html.matchAll(/data-motion="([a-z]+)"/g)].map((m) => m[1]);
+  assert.deepEqual(motion, ['full', 'calm']);
+});
+
+test('presets and icon designs match the picker, launcher entries and Android code', () => {
+  const names = Object.keys(ICON_COLORS);
+  const designs = Object.keys(GLYPHS);
+  assert.deepEqual(names.slice(0, Object.keys(PRESETS).length), Object.keys(PRESETS), 'icon colours start with the presets');
   const radios = [...read('web/index.html').matchAll(/name="theme" value="([a-z]+)"/g)].map((m) => m[1]);
-  assert.deepEqual(radios, [...names, 'custom']);
+  assert.deepEqual(radios, ['auto', ...Object.keys(PRESETS), 'custom']);
 
   const cap = (s) => s[0].toUpperCase() + s.slice(1);
   const want = designs.flatMap((d) => names.map((n) => ({
@@ -135,5 +187,5 @@ test('presets and icon designs match the stylesheet, picker, launcher entries an
   const stat = [...(java.match(/STAT_ICONS = \{([^}]*)\}/)?.[1] ?? '').matchAll(/ic_stat_([a-z]+)/g)].map((m) => m[1]);
   assert.deepEqual(stat, designs, 'Appearance.STAT_ICONS order');
   const colors = read('android/app/src/main/res/values/launcher_colors.xml');
-  for (const [name, hex] of Object.entries(PRESETS)) assert.ok(colors.includes(`"launcher_${name}">${hex}<`), name);
+  for (const [name, hex] of Object.entries(ICON_COLORS)) assert.ok(colors.includes(`"launcher_${name}">${hex}<`), name);
 });

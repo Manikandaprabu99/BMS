@@ -43,15 +43,34 @@ and opens the cinema page. If BookMyShow refuses requests, the app says so and
 waits longer between looks. Back (button or gesture) leaves the radar running
 and returns to the first screen, where **Back to the radar** leads back to it.
 
-Settings also has **Theme**: nine colours (Lime, Mint, Aqua, Sky, Blue, Violet,
-Orchid, Rose, Mono) or **Custom**, where you mix your own with the Hue, Vivid
-and Bright sliders or type a hex code. The colours change at once and stay on
-that phone. **App icon** picks one of five designs (Reel beat, Film strip,
-Clapperboard, Beat strip, Ticket). The home-screen icon shows that design in
-the theme colour, and the notification icon and colour follow it; the
-home-screen icon changes after you leave the app, and some launchers then move
-or drop the home-screen shortcut, so add it again from the app drawer if it
-goes.
+#### Look
+
+The palette button on the first screen (or **Look** in settings) opens the
+Look sheet. Every choice applies at once and stays on that phone.
+
+- **Style** changes the whole app, not just its colours:
+  - **Pulse**: the mix, with the seat wave, the radar dial and kinetic type.
+  - **Radar**: graphite and lime with mono type. The alarm locks on to the show.
+  - **Seat wave**: light and calm. It has movie chips, a tab and seat map per
+    show, and a ring countdown. The alarm marks the seats that opened.
+  - **Kinetic**: black, red and square. The movie name is the title, the
+    countdown is giant, and the alarm floods the screen with "SEATS. NOW.".
+- **Mode**: the style's own (Seat wave is light, the rest dark), Dark, Light,
+  or Phone, which follows Android's dark theme.
+- **Colour**: the style's own colour, twelve presets (Lime, Mint, Aqua, Sky,
+  Blue, Violet, Orchid, Rose, Coral, Amber, Gold, Mono) or **Custom**. Custom
+  has Hue, Vivid and Bright sliders and takes a hex code. Every colour stays
+  readable in both modes.
+- **App icon**: twelve designs (Reel beat, Film strip, Clapperboard, Beat
+  strip, Ticket, Radar ping, Seat wave, Dot P, Popcorn, Front row, Seat alarm,
+  3D glasses).
+  - The home-screen icon shows the chosen design in the look's colour, and the
+    notification icon and colour follow it.
+  - The icon changes after you leave the app. Some launchers then move or drop
+    the shortcut; if yours does, add it again from the app drawer.
+- **Motion**: Calm keeps the screens still (no sweeps, waves or bobbing
+  letters).
+- **Shuffle** picks a random style and colour.
 
 ### Web demo
 

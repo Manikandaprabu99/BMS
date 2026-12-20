@@ -1,14 +1,17 @@
-// Runs before first paint so a saved colour theme never flashes the default.
+// Runs before first paint so a saved look (style, mode, colours) never flashes the default.
 try {
   const root = document.documentElement;
-  const theme = localStorage.getItem('pinpop:theme');
-  if (theme) root.dataset.theme = theme;
-  if (theme === 'custom') {
-    const tokens = JSON.parse(localStorage.getItem('pinpop:tokens') || '{}');
-    for (const [name, value] of Object.entries(tokens)) {
+  const look = JSON.parse(localStorage.getItem('pinpop:look') || 'null');
+  if (look && look.dark && look.light) {
+    const light = look.mode === 'light' || (look.mode === 'system' && matchMedia('(prefers-color-scheme: light)').matches);
+    root.dataset.style = String(look.style || 'pulse');
+    root.dataset.mode = light ? 'light' : 'dark';
+    root.dataset.motion = look.motion === 'calm' ? 'calm' : 'full';
+    root.style.colorScheme = light ? 'light' : 'dark';
+    for (const [name, value] of Object.entries(light ? look.light : look.dark)) {
       if (name.startsWith('--')) root.style.setProperty(name, String(value));
     }
   }
 } catch {
-  // storage blocked: keep the default theme
+  // storage blocked: keep the default look
 }

@@ -8,5 +8,10 @@
     <color name="launcher_violet">#B39DFF</color>
     <color name="launcher_orchid">#EE8AE6</color>
     <color name="launcher_rose">#FF7AB6</color>
+    <color name="launcher_coral">#FB8A67</color>
+    <color name="launcher_amber">#FDA93F</color>
+    <color name="launcher_gold">#F6D32B</color>
     <color name="launcher_mono">#ECEEEA</color>
+    <color name="launcher_red">#FF3B30</color>
+    <color name="launcher_cobalt">#2F4BE0</color>
 </resources>

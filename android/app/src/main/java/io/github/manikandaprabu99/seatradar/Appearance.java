@@ -10,12 +10,15 @@ import java.util.regex.Pattern;
 
 /** The look picked in the app: which launcher icon shows, the notification icon and its accent. */
 final class Appearance {
-    // Colour themes and icon designs, in the order of PRESETS in palette.js and GLYPHS in glyph.js.
-    static final List<String> ICONS =
-            Arrays.asList("lime", "mint", "aqua", "sky", "blue", "violet", "orchid", "rose", "mono");
-    static final List<String> DESIGNS = Arrays.asList("reel", "film", "clapper", "strip", "ticket");
+    // Icon colours and designs, in the order of ICON_COLORS in palette.js and GLYPHS in glyph.js.
+    static final List<String> ICONS = Arrays.asList("lime", "mint", "aqua", "sky", "blue", "violet", "orchid",
+            "rose", "coral", "amber", "gold", "mono", "red", "cobalt");
+    static final List<String> DESIGNS = Arrays.asList("reel", "film", "clapper", "strip", "ticket", "radar",
+            "seats", "dot", "popcorn", "chair", "bell", "glasses");
     static final int[] STAT_ICONS = {R.drawable.ic_stat_reel, R.drawable.ic_stat_film, R.drawable.ic_stat_clapper,
-            R.drawable.ic_stat_strip, R.drawable.ic_stat_ticket};
+            R.drawable.ic_stat_strip, R.drawable.ic_stat_ticket, R.drawable.ic_stat_radar, R.drawable.ic_stat_seats,
+            R.drawable.ic_stat_dot, R.drawable.ic_stat_popcorn, R.drawable.ic_stat_chair, R.drawable.ic_stat_bell,
+            R.drawable.ic_stat_glasses};
     static final String DEFAULT_ICON = "lime";
     static final String DEFAULT_DESIGN = "reel";
     private static final int DEFAULT_ACCENT = 0xFFC6F432;

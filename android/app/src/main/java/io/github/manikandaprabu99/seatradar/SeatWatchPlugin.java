@@ -13,6 +13,7 @@ import android.os.Build;
 import android.os.PowerManager;
 import android.os.SystemClock;
 import android.provider.Settings;
+import android.view.HapticFeedbackConstants;
 import androidx.activity.OnBackPressedCallback;
 import androidx.core.app.NotificationManagerCompat;
 import com.getcapacitor.JSObject;
@@ -310,6 +311,16 @@ public class SeatWatchPlugin extends Plugin {
             call.reject("Unknown theme or icon.", "INVALID");
             return;
         }
+        call.resolve();
+    }
+
+    @PluginMethod
+    public void haptic(PluginCall call) {
+        String kind = call.getString("kind", "tick");
+        final int type = "confirm".equals(kind)
+                ? (Build.VERSION.SDK_INT >= 30 ? HapticFeedbackConstants.CONFIRM : HapticFeedbackConstants.VIRTUAL_KEY)
+                : "click".equals(kind) ? HapticFeedbackConstants.VIRTUAL_KEY : HapticFeedbackConstants.CLOCK_TICK;
+        getActivity().runOnUiThread(() -> getBridge().getWebView().performHapticFeedback(type));
         call.resolve();
     }
 

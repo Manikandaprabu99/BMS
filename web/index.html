@@ -12,6 +12,7 @@
 <link rel="preload" href="fonts/space-grotesk-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/doto-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="css/app.css">
+<link rel="stylesheet" href="css/looks.css">
 <script src="js/theme.js"></script>
 <script src="vendor/capacitor.js" defer></script>
 <script type="module" src="js/app.js"></script>
@@ -31,14 +32,20 @@
     <header class="top">
       <div class="brand">
         <span class="mini-radar" aria-hidden="true"></span>
+        <svg class="brand-wave" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M2 12c2.5 0 2.5-4 5-4s2.5 8 5 8 2.5-8 5-8 2.5 4 5 4"/></svg>
         <span class="brand-text">
-          <span class="label accent">Pulse</span>
+          <span class="label accent brand-name">Pulse</span>
           <button class="theatre" id="theatre-name" type="button" aria-haspopup="dialog"></button>
         </span>
       </div>
+      <div class="top-actions">
+      <button class="icon-btn" id="open-look" type="button" aria-label="Look: style, colours and app icon" aria-haspopup="dialog">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a9 9 0 100 18c1.2 0 1.7-.9 1.4-1.8l-.3-1c-.3-1.1.5-2.2 1.7-2.2H17a4 4 0 004-4c0-5-4-9-9-9z"/><circle cx="7.6" cy="11.4" r="1.3"/><circle cx="10.6" cy="7.4" r="1.3"/><circle cx="15.6" cy="8.4" r="1.3"/></svg>
+      </button>
       <button class="icon-btn" id="open-settings" type="button" aria-label="Settings" aria-haspopup="dialog">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2.2"/><circle cx="8" cy="17" r="2.2"/></svg>
       </button>
+      </div>
     </header>
 
     <button class="radar-on" id="radar-on" type="button" hidden>
@@ -62,6 +69,7 @@
         </button>
         <ul class="listbox" id="movie-list" role="listbox" aria-label="Movies at this cinema" hidden></ul>
       </div>
+      <div class="movie-chips" id="movie-chips" role="group" aria-label="Movies at this cinema"></div>
       <p class="hint" id="movie-hint" hidden></p>
       <div class="chips" id="langs" role="group" aria-label="Language" hidden></div>
     </section>
@@ -100,8 +108,10 @@
     <div class="cta">
       <button class="start" id="start" type="button">
         <span class="start-ring" aria-hidden="true"></span>
-        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4.5"/><path class="sweep-line" d="M12 12l6.4-6.4"/></svg>
+        <svg class="cta-ic ic-radar" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4.5"/><path class="sweep-line" d="M12 12l6.4-6.4"/></svg>
+        <svg class="cta-ic ic-wave" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M2 12c2.5 0 2.5-4 5-4s2.5 8 5 8 2.5-8 5-8 2.5 4 5 4"/></svg>
         <span id="start-text">Start the radar</span>
+        <svg class="cta-ic ic-arrow" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12h15"/><path d="M13 6l6 6-6 6"/></svg>
       </button>
       <p class="cta-note" id="cta-note"></p>
     </div>
@@ -128,17 +138,36 @@
         <span class="hour h12" aria-hidden="true">12</span><span class="hour h18" aria-hidden="true">18</span>
         <div class="blips" id="blips" aria-hidden="true"></div>
         <div class="radar-center">
-          <span class="count" id="count" aria-hidden="true"></span>
+          <span class="count" id="count" data-count aria-hidden="true"></span>
           <span class="label" id="count-label">Next look</span>
         </div>
       </div>
     </div>
 
+    <section class="k-timer" aria-hidden="true">
+      <div class="k-count" data-count></div>
+      <div class="bar"><i data-bar></i></div>
+      <span class="label" id="k-label"></span>
+    </section>
+
     <section class="watch-status" aria-live="polite">
       <h1 class="kinetic headline" id="headline"></h1>
       <p class="meta" id="watch-meta"></p>
-      <div class="progress" aria-hidden="true"><div class="bar"><i id="bar"></i></div><span class="label" id="looks">Look 0</span></div>
+      <div class="progress" aria-hidden="true"><div class="bar"><i id="bar" data-bar></i></div><span class="label" id="looks">Look 0</span></div>
       <div class="notice" id="watch-notice" hidden></div>
+    </section>
+
+    <section class="wave-block" aria-label="Seat map for each show">
+      <div class="tabs" id="tabs" role="group" aria-label="Show"></div>
+      <div class="card map-card">
+        <svg class="screen-arc" viewBox="0 0 320 26" aria-hidden="true"><path d="M28 17 Q160 1 292 17"/><text x="160" y="25">SCREEN</text></svg>
+        <div class="seatmap-wrap scan-wrap"><div class="seatmap watchmap" id="watchmap" role="img"></div><span class="scanline" aria-hidden="true"></span></div>
+        <div class="map-foot"><span id="map-status"></span><span class="map-key" aria-hidden="true"><span><i class="mk-band"></i>Your band</span><span><i class="mk-free"></i>Open</span><span><i class="mk-sold"></i>Sold</span></span></div>
+      </div>
+      <div class="ringline">
+        <div class="ring" aria-hidden="true"><svg viewBox="0 0 64 64"><circle class="ring-bg" cx="32" cy="32" r="28"/><circle class="ring-fg" id="ring-fg" cx="32" cy="32" r="28"/></svg><span class="ring-count" data-count></span></div>
+        <div class="ring-text"><b id="ring-label">Next look at BookMyShow</b><small id="ring-looks"></small></div>
+      </div>
     </section>
 
     <section class="shows" aria-labelledby="dial-label">
@@ -179,15 +208,24 @@
           <span id="alarm-tag-text">Alarm</span>
         </span>
       </header>
+      <div class="lockon" aria-hidden="true">
+        <i class="lk-ring"></i><i class="lk-ring"></i><i class="lk-ring"></i>
+        <span class="lk-box"><i class="lk-c tl"></i><i class="lk-c tr"></i><i class="lk-c bl"></i><i class="lk-c br"></i></span>
+        <i class="lk-dot"></i><span class="lk-label" id="lock-label"></span>
+      </div>
       <h1 class="buzz" id="found-title" role="alert"><span>Seats.</span> <span>Now.</span></h1>
+      <p class="found-sub" id="found-sub"></p>
       <div class="lock">
         <i class="corner tl" aria-hidden="true"></i><i class="corner tr" aria-hidden="true"></i>
         <i class="corner bl" aria-hidden="true"></i><i class="corner br" aria-hidden="true"></i>
         <span class="found-time" id="found-time"></span>
         <span class="found-what" id="found-what"></span>
         <span class="found-tier" id="found-tier"></span>
+        <svg class="screen-arc found-arc" viewBox="0 0 320 26" aria-hidden="true"><path d="M28 17 Q160 1 292 17"/><text x="160" y="25">SCREEN</text></svg>
         <div class="pop-wrap"><div class="seatmap pop" id="pop" aria-hidden="true"></div></div>
+        <p class="pop-key" aria-hidden="true"><span><i class="pk-new"></i>Just opened</span><span><i class="pk-old"></i>Other seats</span></p>
       </div>
+      <dl class="stats" id="found-stats"></dl>
       <p class="found-meta" id="found-meta"></p>
       <div class="found-actions">
         <button class="btn ink" id="book" type="button">
@@ -228,36 +266,11 @@
         </div>
         <p class="hint" id="interval-hint">Longer gaps are gentler on BookMyShow and on your battery.</p>
       </section>
-      <section class="field">
-        <span class="label" id="theme-label">Theme</span>
-        <div class="themes" id="themes" role="radiogroup" aria-labelledby="theme-label">
-          <label class="swatch" data-theme="lime"><input type="radio" name="theme" value="lime"><i aria-hidden="true"></i>Lime</label>
-          <label class="swatch" data-theme="mint"><input type="radio" name="theme" value="mint"><i aria-hidden="true"></i>Mint</label>
-          <label class="swatch" data-theme="aqua"><input type="radio" name="theme" value="aqua"><i aria-hidden="true"></i>Aqua</label>
-          <label class="swatch" data-theme="sky"><input type="radio" name="theme" value="sky"><i aria-hidden="true"></i>Sky</label>
-          <label class="swatch" data-theme="blue"><input type="radio" name="theme" value="blue"><i aria-hidden="true"></i>Blue</label>
-          <label class="swatch" data-theme="violet"><input type="radio" name="theme" value="violet"><i aria-hidden="true"></i>Violet</label>
-          <label class="swatch" data-theme="orchid"><input type="radio" name="theme" value="orchid"><i aria-hidden="true"></i>Orchid</label>
-          <label class="swatch" data-theme="rose"><input type="radio" name="theme" value="rose"><i aria-hidden="true"></i>Rose</label>
-          <label class="swatch" data-theme="mono"><input type="radio" name="theme" value="mono"><i aria-hidden="true"></i>Mono</label>
-          <label class="swatch custom" id="custom-swatch"><input type="radio" name="theme" value="custom"><i aria-hidden="true"></i>Custom</label>
-        </div>
-        <div class="custom-panel" id="custom-panel" hidden>
-          <div class="custom-head">
-            <span class="label" id="custom-label">Your colour</span>
-            <input class="text hex" id="custom-hex" type="text" maxlength="7" autocomplete="off" spellcheck="false" aria-labelledby="custom-label">
-          </div>
-          <label class="knob-row"><span>Hue</span><input class="knob" id="knob-h" type="range" min="0" max="359" step="1"></label>
-          <label class="knob-row"><span>Vivid</span><input class="knob" id="knob-v" type="range" min="0" max="100" step="1"></label>
-          <label class="knob-row"><span>Bright</span><input class="knob" id="knob-b" type="range" min="0" max="100" step="1"></label>
-          <p class="hint" id="custom-hint" aria-live="polite">Mix any colour; it always stays readable on the dark screen.</p>
-        </div>
-      </section>
-      <section class="field">
-        <span class="label" id="icon-label">App icon</span>
-        <div class="icons" id="icons" role="radiogroup" aria-labelledby="icon-label"></div>
-        <p class="hint" id="icon-hint" aria-live="polite"></p>
-      </section>
+      <button class="look-row" id="open-look-2" type="button" aria-haspopup="dialog">
+        <span class="look-row-art" id="look-row-art" aria-hidden="true"></span>
+        <span class="look-row-text"><b>Look</b><small id="look-summary"></small></span>
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
+      </button>
       <section class="field native-only">
         <span class="label">Ringing</span>
         <ul class="checklist" id="settings-checks"></ul>
@@ -268,6 +281,81 @@
         <button class="btn ghost" type="button" data-close>Cancel</button>
         <button class="btn accent" id="settings-save" type="button">Save</button>
       </div>
+    </div>
+  </dialog>
+
+  <dialog class="sheet look-sheet" id="look" aria-labelledby="look-title">
+    <div class="sheet-body">
+      <div class="grabber" aria-hidden="true"></div>
+      <div class="sheet-head">
+        <h2 id="look-title">Look</h2>
+        <div class="head-actions">
+          <button class="pill-btn" id="shuffle" type="button">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 3h5v5M4 20L21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/></svg>
+            Shuffle
+          </button>
+          <button class="icon-btn" type="button" data-close aria-label="Close look">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+          </button>
+        </div>
+      </div>
+      <section class="field">
+        <span class="label" id="style-label">Style</span>
+        <div class="styles" id="styles" role="radiogroup" aria-labelledby="style-label"></div>
+      </section>
+      <section class="field">
+        <span class="label" id="mode-label">Mode</span>
+        <div class="seg seg-4" id="modes" role="group" aria-labelledby="mode-label">
+          <button type="button" data-mode="auto">Style’s own</button>
+          <button type="button" data-mode="dark">Dark</button>
+          <button type="button" data-mode="light">Light</button>
+          <button type="button" data-mode="system">Phone</button>
+        </div>
+        <p class="hint" id="mode-hint"></p>
+      </section>
+      <section class="field">
+        <span class="label" id="theme-label">Colour</span>
+        <div class="themes" id="themes" role="radiogroup" aria-labelledby="theme-label">
+          <label class="swatch own" data-color="auto"><input type="radio" name="theme" value="auto"><i aria-hidden="true"></i>Style</label>
+          <label class="swatch" data-color="lime"><input type="radio" name="theme" value="lime"><i aria-hidden="true"></i>Lime</label>
+          <label class="swatch" data-color="mint"><input type="radio" name="theme" value="mint"><i aria-hidden="true"></i>Mint</label>
+          <label class="swatch" data-color="aqua"><input type="radio" name="theme" value="aqua"><i aria-hidden="true"></i>Aqua</label>
+          <label class="swatch" data-color="sky"><input type="radio" name="theme" value="sky"><i aria-hidden="true"></i>Sky</label>
+          <label class="swatch" data-color="blue"><input type="radio" name="theme" value="blue"><i aria-hidden="true"></i>Blue</label>
+          <label class="swatch" data-color="violet"><input type="radio" name="theme" value="violet"><i aria-hidden="true"></i>Violet</label>
+          <label class="swatch" data-color="orchid"><input type="radio" name="theme" value="orchid"><i aria-hidden="true"></i>Orchid</label>
+          <label class="swatch" data-color="rose"><input type="radio" name="theme" value="rose"><i aria-hidden="true"></i>Rose</label>
+          <label class="swatch" data-color="coral"><input type="radio" name="theme" value="coral"><i aria-hidden="true"></i>Coral</label>
+          <label class="swatch" data-color="amber"><input type="radio" name="theme" value="amber"><i aria-hidden="true"></i>Amber</label>
+          <label class="swatch" data-color="gold"><input type="radio" name="theme" value="gold"><i aria-hidden="true"></i>Gold</label>
+          <label class="swatch" data-color="mono"><input type="radio" name="theme" value="mono"><i aria-hidden="true"></i>Mono</label>
+          <label class="swatch custom" id="custom-swatch" data-color="custom"><input type="radio" name="theme" value="custom"><i aria-hidden="true"></i>Custom</label>
+        </div>
+        <div class="custom-panel" id="custom-panel" hidden>
+          <div class="custom-head">
+            <span class="label" id="custom-label">Your colour</span>
+            <input class="text hex" id="custom-hex" type="text" maxlength="7" autocomplete="off" spellcheck="false" aria-labelledby="custom-label">
+          </div>
+          <label class="knob-row"><span>Hue</span><input class="knob" id="knob-h" type="range" min="0" max="359" step="1"></label>
+          <label class="knob-row"><span>Vivid</span><input class="knob" id="knob-v" type="range" min="0" max="100" step="1"></label>
+          <label class="knob-row"><span>Bright</span><input class="knob" id="knob-b" type="range" min="0" max="100" step="1"></label>
+          <p class="hint" id="custom-hint" aria-live="polite">Mix any colour; it always stays readable.</p>
+        </div>
+      </section>
+      <section class="field">
+        <span class="label" id="icon-label">App icon</span>
+        <div class="icons" id="icons" role="radiogroup" aria-labelledby="icon-label"></div>
+        <p class="hint" id="icon-hint" aria-live="polite"></p>
+      </section>
+      <section class="field">
+        <span class="label" id="motion-label">Motion</span>
+        <div class="seg seg-2" id="motion" role="group" aria-labelledby="motion-label">
+          <button type="button" data-motion="full">Full</button>
+          <button type="button" data-motion="calm">Calm</button>
+        </div>
+        <p class="hint">Calm keeps the screens still: no sweeps, waves or bobbing letters.</p>
+      </section>
+      <button class="btn accent" type="button" data-close>Done</button>
     </div>
   </dialog>
 

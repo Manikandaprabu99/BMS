@@ -21,6 +21,7 @@ function nativeApi() {
     openUrl: (url) => p.openUrl({ url }),
     setAppearance: (a) => p.setAppearance(a),
     setBack: (enabled) => p.setBack({ enabled }),
+    haptic: (kind) => p.haptic({ kind }),
     lastCrash: () => p.lastCrash(),
     clearCrash: () => p.clearCrash(),
     shareCrash: () => p.shareCrash(),

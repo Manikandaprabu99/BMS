@@ -1,9 +1,9 @@
-// Writes the launcher icons (one per design and colour theme) with their manifest entries, the notification icons and the favicon from web/js/glyph.js.
+// Writes the launcher icons (one per design and icon colour) with their manifest entries, the notification icons and the favicon from web/js/glyph.js.
 import { mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { DEFAULT_GLYPH, GLYPHS, iconSvg } from '../web/js/glyph.js';
-import { PRESETS } from '../web/js/palette.js';
+import { ICON_COLORS, iconInk } from '../web/js/palette.js';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const res = join(root, 'android/app/src/main/res');
@@ -13,7 +13,7 @@ const DEFAULT_COLOR = 'lime';
 const START = '        <!-- Launcher entries';
 const END = '        <!-- End of launcher entries -->';
 const designs = Object.keys(GLYPHS);
-const colors = Object.keys(PRESETS);
+const colors = Object.keys(ICON_COLORS);
 
 const cap = (s) => s[0].toUpperCase() + s.slice(1);
 // Must match Appearance.alias: Reel beat keeps its first names so updates keep the home-screen shortcut.
@@ -65,7 +65,7 @@ const mark = (g, color) => [
 const adaptive = (design, color) => `<?xml version="1.0" encoding="utf-8"?>
 <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
     <background android:drawable="@color/launcher_${color}" />
-    <foreground android:drawable="@drawable/ic_launcher_foreground_${design}" />
+    <foreground android:drawable="@drawable/ic_launcher_foreground_${design}${iconInk(ICON_COLORS[color]) === INK ? '' : '_white'}" />
     <monochrome android:drawable="@drawable/ic_launcher_monochrome_${design}" />
 </adaptive-icon>
 `;
@@ -85,11 +85,12 @@ const entry = (design, color) => `        <activity-alias
         </activity-alias>
 `;
 
-clear(join(res, 'drawable'), /^ic_(launcher_(foreground|monochrome)|stat)(_[a-z]+)?\.xml$/);
+clear(join(res, 'drawable'), /^ic_(launcher_(foreground|monochrome)|stat)(_[a-z_]+)?\.xml$/);
 clear(join(res, 'mipmap-anydpi-v26'), /^ic_launcher(_[a-z_]+)?\.xml$/);
 for (const design of designs) {
   const g = GLYPHS[design];
   write(join(res, `drawable/ic_launcher_foreground_${design}.xml`), vector(108, 108, mark(g, INK)));
+  write(join(res, `drawable/ic_launcher_foreground_${design}_white.xml`), vector(108, 108, mark(g, '#FFFFFF')));
   write(join(res, `drawable/ic_launcher_monochrome_${design}.xml`), vector(108, 108, mark(g, '#FFFFFF')));
   write(join(res, `drawable/ic_stat_${design}.xml`), vector(24, g.box[2], [group(g.box, mark(g, '#FFFFFF'))]));
   for (const color of colors) write(join(res, `mipmap-anydpi-v26/ic_launcher_${design}_${color}.xml`), adaptive(design, color));
@@ -98,7 +99,7 @@ write(join(res, 'mipmap-anydpi-v26/ic_launcher.xml'), adaptive(DEFAULT_GLYPH, DE
 write(join(res, 'mipmap-anydpi-v26/ic_launcher_round.xml'), adaptive(DEFAULT_GLYPH, DEFAULT_COLOR));
 write(join(res, 'values/launcher_colors.xml'), `<?xml version="1.0" encoding="utf-8"?>
 <resources>
-${Object.entries(PRESETS).map(([name, hex]) => `    <color name="launcher_${name}">${hex}</color>`).join('\n')}
+${Object.entries(ICON_COLORS).map(([name, hex]) => `    <color name="launcher_${name}">${hex}</color>`).join('\n')}
 </resources>
 `);
 
@@ -106,9 +107,9 @@ const manifest = readFileSync(manifestPath, 'utf8');
 const from = manifest.indexOf(START);
 const to = manifest.indexOf(END);
 if (from < 0 || to < from) throw new Error('AndroidManifest.xml has lost its launcher entry markers.');
-const block = `${START}: one per icon design and colour theme, written by scripts/icons.mjs. Appearance.applyIcon turns on the picked one. -->
+const block = `${START}: one per icon design and icon colour, written by scripts/icons.mjs. Appearance.applyIcon turns on the picked one. -->
 ${designs.flatMap((d) => colors.map((c) => entry(d, c))).join('\n')}`;
 writeFileSync(manifestPath, manifest.slice(0, from) + block + manifest.slice(to));
 
-write(join(root, 'web/icons/favicon.svg'), `${iconSvg(PRESETS[DEFAULT_COLOR], DEFAULT_GLYPH, INK)}\n`);
+write(join(root, 'web/icons/favicon.svg'), `${iconSvg(ICON_COLORS[DEFAULT_COLOR], DEFAULT_GLYPH, INK)}\n`);
 console.log(`Wrote ${designs.length * colors.length} launcher icons with their manifest entries, ${designs.length} notification icons and the favicon.`);
